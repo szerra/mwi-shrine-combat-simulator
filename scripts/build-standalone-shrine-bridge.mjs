@@ -32,6 +32,10 @@ if (shrineStart < 0 || shrineEnd <= shrineStart) {
 }
 importer = `${importer.slice(0, shrineStart)}${shrinePatch}${importer.slice(shrineEnd)}`;
 importer = importer
+  .replace("let difficultyTier = 0;", "let difficultyTier;")
+  .replace("if (difficultyTier) {", 'if (difficultyTier != null && difficultyTier !== "") {')
+  .replace("Number(selectDifficulty.options[i].value) === difficultyTier",
+    "selectDifficulty.options[i].value === String(difficultyTier)")
   .replace(
     "playerObj.guildCombatBuffLevels = extractGuildCombatBuffLevels(characterObj);",
     "applyGuildCombatBuffLevels(playerObj, characterObj);",
@@ -71,7 +75,7 @@ importer = importer
 const metadata = `// ==UserScript==
 // @name         MWI 神龕模擬器橋接器
 // @namespace    https://github.com/szerra/mwi-shrine-combat-simulator
-// @version      1.0.3
+// @version      1.0.4
 // @description  在遊戲內開啟神龕模擬器，並獨立擷取角色、隊伍、裝備、技能與神龕等級；不依賴 MWITools 或公會資料插件。
 // @author       Szerra adaptation; importer based on MWITools by bot7420, shykai, Stella
 // @license      CC-BY-NC-SA-4.0
@@ -102,7 +106,7 @@ const runtimeSupport = `
 (function () {
   "use strict";
 
-  const VERSION = "1.0.3";
+  const VERSION = "1.0.4";
   const PREFIX = "mwiShrineBridge_";
   const SIMULATOR_URL = "https://szerra.github.io/mwi-shrine-combat-simulator/";
   const GAME_SOCKET_HOSTS = [
@@ -425,6 +429,7 @@ ${importer}
 
   if (pageWindow.__MWI_SHRINE_BRIDGE_TEST__) {
     pageWindow.__mwiShrineBridgeTestAPI = {
+      importDataForAmvoidguy,
       constructGroupExportObj,
       extractGuildCombatBuffLevels,
       inspectGuildCombatBuffLevels,

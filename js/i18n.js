@@ -2207,6 +2207,7 @@
                         "/skills/magic": "Magic"
                     },
                     abilityNames: {
+                        "/abilities/dragonbreath": "Dragonbreath",
                         "/abilities/poke": "Poke",
                         "/abilities/impale": "Impale",
                         "/abilities/puncture": "Puncture",
@@ -2266,6 +2267,7 @@
                         "/abilities/promote": "Promote"
                     },
                     abilityDescriptions: {
+                        "/abilities/dragonbreath": "Charges up, then breathes on the targeted enemy. Hit chance and damage use the caster's Attack level against the target's Defense level, and damage is reduced by the target's Overall Resistance. Stunning or silencing the caster interrupts the charge.",
                         "/abilities/poke": "Pokes the targeted enemy",
                         "/abilities/impale": "Impales the targeted enemy",
                         "/abilities/puncture": "Punctures the targeted enemy's armor, dealing damage and temporarily reducing its armor",
@@ -2325,6 +2327,11 @@
                         "/abilities/promote": "Promotes a pawn"
                     },
                     itemNames: {
+                        "/items/dragon_scale_coffee": "Dragon Scale Coffee",
+                        "/items/dragon_hide": "Dragon Hide",
+                        "/items/dragon_scale": "Dragon Scale",
+                        "/items/dragon_claw": "Dragon Claw",
+                        "/items/elder_eye": "Elder Eye",
                         "/items/coin": "Coin",
                         "/items/task_token": "Task Token",
                         "/items/labyrinth_token": "Labyrinth Token",
@@ -3275,6 +3282,9 @@
                         "/items/expert_coffee_crate": "Expert Coffee Crate"
                     },
                     itemDescriptions: {
+                        "/items/dragon_scale": "Material used in brewing Dragon Scale Coffee",
+                        "/items/dragon_claw": "Material used in tailoring Medium Talisman Belt",
+                        "/items/elder_eye": "Material used in crafting Advanced Talisman Core",
                         "/items/coin": "Basic currency",
                         "/items/task_token": "Task currency. Spend these in the Task Shop",
                         "/items/labyrinth_token": "Currency earned from completing the Labyrinth. Spend these in the Labyrinth Shop",
@@ -4276,6 +4286,7 @@
                         "/equipment_types/enhancing_tool": "Enhancing Tool"
                     },
                     combatStyleNames: {
+                        "/combat_styles/dragonbreath": "Dragonbreath",
                         "/combat_styles/stab": "Stab",
                         "/combat_styles/slash": "Slash",
                         "/combat_styles/smash": "Smash",
@@ -4284,12 +4295,17 @@
                         "/combat_styles/heal": "Heal"
                     },
                     damageTypeNames: {
+                        "/damage_types/dragonbreath": "Dragonbreath",
                         "/damage_types/physical": "Physical",
                         "/damage_types/water": "Water",
                         "/damage_types/nature": "Nature",
                         "/damage_types/fire": "Fire"
                     },
                     monsterNames: {
+                        "/monsters/frostfire_dragon": "Frostfire Dragon",
+                        "/monsters/evergreen_dragon": "Evergreen Dragon",
+                        "/monsters/sky_dragon": "Sky Dragon",
+                        "/monsters/elder_dragon": "Elder Dragon",
                         "/monsters/abyssal_imp": "Abyssal Imp",
                         "/monsters/acrobat": "Acrobat",
                         "/monsters/anchor_shark": "Anchor Shark",
@@ -4385,6 +4401,8 @@
                         "/combat_trigger_dependencies/targeted_enemy": "Target Enemy's"
                     },
                     combatTriggerConditionNames: {
+                        "/combat_trigger_conditions/charging_status": "Charging Status",
+                        "/combat_trigger_conditions/dragon_scale_coffee": "Dragon Scale Coffee",
                         "/combat_trigger_conditions/number_of_active_units": "# of Active Units",
                         "/combat_trigger_conditions/number_of_dead_units": "# of Dead Units",
                         "/combat_trigger_conditions/attack_coffee": "Attack Coffee",
@@ -4452,6 +4470,10 @@
                         "/shop_categories/tester": "Tester"
                     },
                     actionNames: {
+                        "/actions/combat/frostfire_dragon": "Frostfire Dragon",
+                        "/actions/combat/evergreen_dragon": "Evergreen Dragon",
+                        "/actions/combat/sky_dragon": "Sky Dragon",
+                        "/actions/combat/dragon_planet": "Dragon Planet",
                         "/actions/milking/cow": "Cow",
                         "/actions/milking/verdant_cow": "Verdant Cow",
                         "/actions/milking/azure_cow": "Azure Cow",
@@ -5229,6 +5251,7 @@
                         "/action_types/special": "Special"
                     },
                     actionCategoryNames: {
+                        "/action_categories/combat/dragon_planet": "Dragon Planet",
                         "/action_categories/milking/cows": "Cows",
                         "/action_categories/foraging/farmland": "Farmland",
                         "/action_categories/foraging/shimmering_lake": "Shimmering Lake",
@@ -5296,6 +5319,7 @@
                         "/action_categories/labyrinth/explore": "Labyrinth"
                     },
                     buffTypeNames: {
+                        "/buff_types/dragonbreath_resistance": "Dragonbreath Resistance",
                         "/buff_types/gathering": "Gathering",
                         "/buff_types/efficiency": "Efficiency",
                         "/buff_types/alchemy_success": "Alchemy Success",
@@ -5361,6 +5385,7 @@
                         "/buff_types/combat_experience": "Combat Experience"
                     },
                     buffTypeDescriptions: {
+                        "/buff_types/dragonbreath_resistance": "Decreases Dragonbreath damage taken",
                         "/buff_types/gathering": "Increases gathering quantity",
                         "/buff_types/efficiency": "Chance of repeating the action instantly",
                         "/buff_types/alchemy_success": "Multiplicative bonus to success rate while alchemizing",
@@ -5426,6 +5451,7 @@
                         "/buff_types/combat_experience": "Increases combat experience gained"
                     },
                     buffTypeDebuffDescriptions: {
+                        "/buff_types/dragonbreath_resistance": "Increases Dragonbreath damage taken",
                         "/buff_types/gathering": "Decreases gathering quantity",
                         "/buff_types/efficiency": "Lowers chance of repeating the action instantly",
                         "/buff_types/alchemy_success": "Multiplicative penalty to success rate while alchemizing",
@@ -8184,6 +8210,7 @@
                         "/skills/magic": "\u9b54\u6cd5"
                     },
                     abilityNames: {
+                        "/abilities/dragonbreath": "\u9f99\u606f",
                         "/abilities/poke": "\u7834\u80c6\u4e4b\u523a",
                         "/abilities/impale": "\u900f\u9aa8\u4e4b\u523a",
                         "/abilities/puncture": "\u7834\u7532\u4e4b\u523a",
@@ -8243,6 +8270,7 @@
                         "/abilities/promote": "\u664b\u5347"
                     },
                     abilityDescriptions: {
+                        "/abilities/dragonbreath": "\u84c4\u529b\u540e\u5bf9\u76ee\u6807\u654c\u4eba\u55b7\u5410\u9f99\u606f\u3002\u547d\u4e2d\u7387\u548c\u4f24\u5bb3\u6309\u65bd\u6cd5\u8005\u7684\u653b\u51fb\u7b49\u7ea7\u4e0e\u76ee\u6807\u7684\u9632\u5fa1\u7b49\u7ea7\u8ba1\u7b97\uff0c\u4f24\u5bb3\u6309\u76ee\u6807\u7684\u7efc\u5408\u6297\u6027\u51cf\u514d\u3002\u7729\u6655\u6216\u6c89\u9ed8\u65bd\u6cd5\u8005\u53ef\u6253\u65ad\u84c4\u529b\u3002",
                         "/abilities/poke": "\u6233\u5411\u76ee\u6807\u654c\u4eba",
                         "/abilities/impale": "\u523a\u7a7f\u76ee\u6807\u654c\u4eba",
                         "/abilities/puncture": "\u51fb\u7834\u76ee\u6807\u654c\u4eba\u7684\u62a4\u7532\uff0c\u9020\u6210\u4f24\u5bb3\u5e76\u4e34\u65f6\u964d\u4f4e\u5176\u62a4\u7532",
@@ -8302,6 +8330,11 @@
                         "/abilities/promote": "\u664b\u5347\u4e00\u4e2a\u5c0f\u5175"
                     },
                     itemNames: {
+                        "/items/dragon_scale_coffee": "\u9f99\u9cde\u5496\u5561",
+                        "/items/dragon_hide": "\u9f99\u76ae",
+                        "/items/dragon_scale": "\u9f99\u9cde",
+                        "/items/dragon_claw": "\u9f99\u722a",
+                        "/items/elder_eye": "\u5de8\u9f99\u4e4b\u773c",
                         "/items/coin": "\u91d1\u5e01",
                         "/items/task_token": "\u4efb\u52a1\u4ee3\u5e01",
                         "/items/labyrinth_token": "\u8ff7\u5bab\u4ee3\u5e01",
@@ -9252,6 +9285,9 @@
                         "/items/expert_coffee_crate": "\u4e13\u5bb6\u5496\u5561\u7bb1"
                     },
                     itemDescriptions: {
+                        "/items/dragon_scale": "\u7528\u4e8e\u51b2\u6ce1\u9f99\u9cde\u5496\u5561\u7684\u6750\u6599",
+                        "/items/dragon_claw": "\u7528\u4e8e\u7f1d\u7eab\u4e2d\u7b26\u77f3\u8170\u5e26\u7684\u6750\u6599",
+                        "/items/elder_eye": "\u7528\u4e8e\u5236\u4f5c\u9ad8\u7ea7\u7b26\u77f3\u6838\u5fc3\u7684\u6750\u6599",
                         "/items/coin": "\u57fa\u7840\u8d27\u5e01",
                         "/items/task_token": "\u4efb\u52a1\u4ee3\u5e01\u3002\u53ef\u5728\u4efb\u52a1\u5546\u5e97\u4e2d\u4f7f\u7528\u8fd9\u4e9b\u4ee3\u5e01",
                         "/items/labyrinth_token": "\u5b8c\u6210\u8ff7\u5bab\u697c\u5c42\u83b7\u5f97\u7684\u8d27\u5e01\u3002\u53ef\u5728\u8ff7\u5bab\u5546\u5e97\u4e2d\u4f7f\u7528",
@@ -10253,6 +10289,7 @@
                         "/equipment_types/enhancing_tool": "\u5f3a\u5316\u5de5\u5177"
                     },
                     combatStyleNames: {
+                        "/combat_styles/dragonbreath": "\u9f99\u606f",
                         "/combat_styles/stab": "\u523a\u51fb",
                         "/combat_styles/slash": "\u65a9\u51fb",
                         "/combat_styles/smash": "\u949d\u51fb",
@@ -10261,12 +10298,17 @@
                         "/combat_styles/heal": "\u6cbb\u7597"
                     },
                     damageTypeNames: {
+                        "/damage_types/dragonbreath": "\u9f99\u606f",
                         "/damage_types/physical": "\u7269\u7406",
                         "/damage_types/water": "\u6c34\u7cfb",
                         "/damage_types/nature": "\u81ea\u7136\u7cfb",
                         "/damage_types/fire": "\u706b\u7cfb"
                     },
                     monsterNames: {
+                        "/monsters/frostfire_dragon": "\u51b0\u706b\u9f99",
+                        "/monsters/evergreen_dragon": "\u5e38\u9752\u9f99",
+                        "/monsters/sky_dragon": "\u5929\u7a7a\u9f99",
+                        "/monsters/elder_dragon": "\u8fdc\u53e4\u5de8\u9f99",
                         "/monsters/abyssal_imp": "\u6df1\u6e0a\u5c0f\u9b3c",
                         "/monsters/acrobat": "\u6742\u6280\u5e08",
                         "/monsters/anchor_shark": "\u6301\u951a\u9ca8",
@@ -10362,6 +10404,8 @@
                         "/combat_trigger_dependencies/targeted_enemy": "\u76ee\u6807\u654c\u4eba\u7684"
                     },
                     combatTriggerConditionNames: {
+                        "/combat_trigger_conditions/charging_status": "\u84c4\u529b\u72b6\u6001",
+                        "/combat_trigger_conditions/dragon_scale_coffee": "\u9f99\u9cde\u5496\u5561",
                         "/combat_trigger_conditions/number_of_active_units": "\u5b58\u6d3b\u6570",
                         "/combat_trigger_conditions/number_of_dead_units": "\u6b7b\u4ea1\u6570",
                         "/combat_trigger_conditions/attack_coffee": "\u653b\u51fb\u5496\u5561",
@@ -10429,6 +10473,10 @@
                         "/shop_categories/tester": "\u6d4b\u8bd5"
                     },
                     actionNames: {
+                        "/actions/combat/frostfire_dragon": "\u51b0\u706b\u9f99",
+                        "/actions/combat/evergreen_dragon": "\u5e38\u9752\u9f99",
+                        "/actions/combat/sky_dragon": "\u5929\u7a7a\u9f99",
+                        "/actions/combat/dragon_planet": "\u5de8\u9f99\u661f\u7403",
                         "/actions/milking/cow": "\u5976\u725b",
                         "/actions/milking/verdant_cow": "\u7fe0\u7eff\u5976\u725b",
                         "/actions/milking/azure_cow": "\u851a\u84dd\u5976\u725b",
@@ -11206,6 +11254,7 @@
                         "/action_types/special": "\u7279\u6b8a"
                     },
                     actionCategoryNames: {
+                        "/action_categories/combat/dragon_planet": "\u5de8\u9f99\u661f\u7403",
                         "/action_categories/milking/cows": "\u5976\u725b",
                         "/action_categories/foraging/farmland": "\u7fe0\u91ce\u519c\u573a",
                         "/action_categories/foraging/shimmering_lake": "\u6ce2\u5149\u6e56\u6cca",
@@ -11273,6 +11322,7 @@
                         "/action_categories/labyrinth/explore": "\u8ff7\u5bab"
                     },
                     buffTypeNames: {
+                        "/buff_types/dragonbreath_resistance": "\u9f99\u606f\u6297\u6027",
                         "/buff_types/gathering": "\u91c7\u96c6\u6570\u91cf",
                         "/buff_types/efficiency": "\u6548\u7387",
                         "/buff_types/alchemy_success": "\u70bc\u91d1\u6210\u529f\u7387",
@@ -11338,6 +11388,7 @@
                         "/buff_types/combat_experience": "\u6218\u6597\u7ecf\u9a8c"
                     },
                     buffTypeDescriptions: {
+                        "/buff_types/dragonbreath_resistance": "\u51cf\u5c11\u6240\u53d7\u9f99\u606f\u4f24\u5bb3",
                         "/buff_types/gathering": "\u589e\u52a0\u91c7\u96c6\u6570\u91cf",
                         "/buff_types/efficiency": "\u7acb\u5373\u91cd\u590d\u884c\u52a8\u7684\u51e0\u7387",
                         "/buff_types/alchemy_success": "\u70bc\u91d1\u6210\u529f\u7387\u7684\u4e58\u6cd5\u52a0\u6210",
@@ -11403,6 +11454,7 @@
                         "/buff_types/combat_experience": "\u589e\u52a0\u6218\u6597\u83b7\u5f97\u7684\u7ecf\u9a8c"
                     },
                     buffTypeDebuffDescriptions: {
+                        "/buff_types/dragonbreath_resistance": "\u589e\u52a0\u53d7\u5230\u7684\u9f99\u606f\u4f24\u5bb3",
                         "/buff_types/gathering": "\u51cf\u5c11\u91c7\u96c6\u6570\u91cf",
                         "/buff_types/efficiency": "\u964d\u4f4e\u7acb\u5373\u91cd\u590d\u884c\u52a8\u7684\u53ef\u80fd\u6027",
                         "/buff_types/alchemy_success": "\u70bc\u91d1\u6210\u529f\u7387\u7684\u4e58\u6cd5\u51cf\u76ca",

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MWI 神龕模擬器橋接器
 // @namespace    https://github.com/szerra/mwi-shrine-combat-simulator
-// @version      1.0.3
+// @version      1.0.4
 // @description  在遊戲內開啟神龕模擬器，並獨立擷取角色、隊伍、裝備、技能與神龕等級；不依賴 MWITools 或公會資料插件。
 // @author       Szerra adaptation; importer based on MWITools by bot7420, shykai, Stella
 // @license      CC-BY-NC-SA-4.0
@@ -31,7 +31,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "1.0.3";
+  const VERSION = "1.0.4";
   const PREFIX = "mwiShrineBridge_";
   const SIMULATOR_URL = "https://szerra.github.io/mwi-shrine-combat-simulator/";
   const GAME_SOCKET_HOSTS = [
@@ -362,12 +362,12 @@ async function importDataForAmvoidguy(button) {
       }
     }
 
-    if (difficultyTier) {
+    if (difficultyTier != null && difficultyTier !== "") {
       const selectDifficulty = document.querySelector(
         `select#selectDifficulty`,
       );
       for (let i = 0; i < selectDifficulty.options.length; i++) {
-        if (Number(selectDifficulty.options[i].value) === difficultyTier) {
+        if (selectDifficulty.options[i].value === String(difficultyTier)) {
           selectDifficulty.options[i].selected = true;
           break;
         }
@@ -460,7 +460,7 @@ function constructGroupExportObj() {
   const importedPlayerPositions = [false, false, false, false, false];
   let zone = "/actions/combat/fly";
   let isZoneDungeon = false;
-  let difficultyTier = 0;
+  let difficultyTier;
 
   if (!characterObj?.partyInfo?.partySlotMap) {
     exportObj[1] = JSON.stringify(
@@ -1233,6 +1233,7 @@ function constructPlayerExportObjFromStoredProfile(
 
   if (pageWindow.__MWI_SHRINE_BRIDGE_TEST__) {
     pageWindow.__mwiShrineBridgeTestAPI = {
+      importDataForAmvoidguy,
       constructGroupExportObj,
       extractGuildCombatBuffLevels,
       inspectGuildCombatBuffLevels,

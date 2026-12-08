@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, "..");
 const scriptPath = path.join(root, "MWI-Shrine-Simulator-Bridge.user.js");
 const source = fs.readFileSync(scriptPath, "utf8");
 
-assert.match(source, /@version\s+1\.0\.3/);
+assert.match(source, /@version\s+1\.0\.4\b/);
 assert.match(source, /characterGuildBuffLevelMap/);
 assert.match(source, /神龕戰鬥模擬器/);
 assert.match(source, /https:\/\/szerra\.github\.io\/mwi-shrine-combat-simulator\//);
@@ -320,4 +320,44 @@ assert.deepEqual(missingShrineTeammate.guildCombatBuffLevels, {
 assert.equal(missingShrineTeammate.guildCombatBuffLevelsMissing, true);
 assert.equal(missingShrineTeammate.guildCombatBuffLevelsSource, "missing");
 
-console.log("standalone shrine bridge checks passed");
+async function checkDifficultyImport() {
+  const zone = "/actions/combat/fly";
+  let selectedTier;
+  const difficultySelect = {
+    options: ["0", "1", "2", "3", "4", "5"].map(value => ({
+      value,
+      set selected(selected) { if (selected) selectedTier = value; },
+    })),
+  };
+  const otherControl = { options: [{ value: zone }], click() {}, dispatchEvent() {} };
+  context.document.querySelector = selector =>
+    selector === "select#selectDifficulty" ? difficultySelect : otherControl;
+  context.console = { ...console, log() {} };
+  context.setTimeout = () => {};
+
+  for (const isParty of [false, true]) {
+    for (const [tier, expected] of [[0, "0"], ["0", "0"], [2, "2"], [undefined, "3"], [null, "3"], ["", "3"], [9, "3"]]) {
+      const character = structuredClone(saved);
+      const action = { actionHrid: zone, difficultyTier: tier };
+      if (isParty) character.partyInfo.party = action;
+      else {
+        delete character.partyInfo;
+        character.characterActions = [action];
+      }
+      storage.set("mwiShrineBridge_init_character_data", JSON.stringify(character));
+      selectedTier = "3";
+      await api.importDataForAmvoidguy({ style: {} });
+      assert.equal(selectedTier, expected, `party=${isParty}, tier=${JSON.stringify(tier)}`);
+    }
+  }
+
+  const idleCharacter = { ...saved, characterActions: [] };
+  delete idleCharacter.partyInfo;
+  storage.set("mwiShrineBridge_init_character_data", JSON.stringify(idleCharacter));
+  selectedTier = "3";
+  await api.importDataForAmvoidguy({ style: {} });
+  assert.equal(selectedTier, "3", "沒有戰鬥行動時應保留目前選擇的難度");
+}
+
+checkDifficultyImport().then(() => console.log("standalone shrine bridge checks passed"))
+  .catch(error => { console.error(error); process.exitCode = 1; });

@@ -37,13 +37,13 @@
 
         #allZonesData {
             width: 100%;
-            table-layout: auto; 
+            table-layout: auto;
         }
 
         #allZonesData th, #allZonesData td {
-            min-width: 90px; 
+            min-width: 90px;
             padding: 8px;
-            border: 1px solid #ddd; 
+            border: 1px solid #ddd;
         }
 
         .modal-body {
@@ -51,19 +51,19 @@
         }
 
         #allZonesData th {
-        cursor: pointer; 
+        cursor: pointer;
         position: relative;
         padding: 10px;
-        background-color: #f8f9fa; 
+        background-color: #f8f9fa;
         }
 
         #allZonesData th:not(:nth-child(-n+2)) {
-            cursor: pointer; 
+            cursor: pointer;
         }
 
         #allZonesData th:not(:nth-child(-n+2)):hover {
-            background-color: #e9ecef; 
-            color: #000; 
+            background-color: #e9ecef;
+            color: #000;
         }
 
         #allZonesData td:not(:nth-child(-n+2)) {
@@ -71,23 +71,23 @@
         }
 
         .sort-asc::after {
-            content: '▲'; 
+            content: '▲';
             margin-left: 5px;
         }
 
         .sort-desc::after {
-            content: '▼'; 
+            content: '▼';
             margin-left: 5px;
         }
 
         body.dark-mode #allZonesData th,
         body.dark-mode #allZonesData td {
-            border: 1px solid #555; 
-            padding: 8px; 
+            border: 1px solid #555;
+            padding: 8px;
         }
 
         body.dark-mode #allZonesData th {
-            background-color: #444; 
+            background-color: #444;
         }
 
         body.dark-mode .card {
@@ -198,20 +198,26 @@
                         </div>
                         <div class="row mb-2">
                             <button id="buttonHouseRoomsModal" class="btn btn-primary" type="button"
-                                data-bs-toggle="modal" data-bs-target="#houseRoomsModal" data-i18n="characterManagement.house">
+                                data-bs-toggle="modal" data-bs-target="#houseRoomsModal" data-i18n="sharableProfile.house">
                                 House Rooms
+                            </button>
+                        </div>
+                        <div class="row mb-2">
+                            <button id="buttonLabyrinthUpgradesModal" class="btn btn-primary" type="button"
+                                data-bs-toggle="modal" data-bs-target="#labyrinthUpgradesModal" data-i18n="navigationBar.labyrinth">
+                                Labyrinth Upgrades
+                            </button>
+                        </div>
+                        <div class="row mb-2">
+                            <button id="buttonGuildBuffsModal" class="btn btn-primary" type="button"
+                                data-bs-toggle="modal" data-bs-target="#guildBuffsModal" data-i18n="sharableProfile.shrines">
+                                Guild Buildings
                             </button>
                         </div>
                         <div class="row mb-2">
                             <button id="buttonAchievementsModal" class="btn btn-primary" type="button"
                                 data-bs-toggle="modal" data-bs-target="#achievementsModal" data-i18n="achievementsPanel.achievements">
                                 House Rooms
-                            </button>
-                        </div>
-                        <div class="row mb-2">
-                            <button id="buttonGuildCombatBuffsModal" class="btn btn-primary" type="button"
-                                data-bs-toggle="modal" data-bs-target="#guildCombatBuffsModal" data-i18n="common:guildCombatBuffs.title">
-                                Guild
                             </button>
                         </div>
                         <!-- #endregion -->
@@ -386,6 +392,18 @@
                             </div>
                             <div class="col-md-4">
                                 <input type="number" id="inputEquipmentEnhancementLevel_back" class="form-control"
+                                    value="0" min="0" max="20" required />
+                            </div>
+                        </div>
+                        <div class="row mb-2">
+                            <label for="selectEquipment_belt" class="col-md-2 col-form-label" data-i18n="characterItemsUtil.belt">Belt</label>
+                            <div class="col-md-6">
+                                <select id="selectEquipment_belt" class="form-select">
+                                    <option value="" data-i18n="characterSelectPage.slots.empty">Empty</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <input type="number" id="inputEquipmentEnhancementLevel_belt" class="form-control"
                                     value="0" min="0" max="20" required />
                             </div>
                         </div>
@@ -694,6 +712,27 @@
                             </div>
                         </div>
                         <!-- #endregion-->
+                        <!-- #region Talismans -->
+                        <div class="row mb-2">
+                            <div class="col-12">
+                                <div class="accordion">
+                                    <div class="accordion-item">
+                                        <h2 class="accordion-header">
+                                            <button id="buttonTalismansAccordion" class="accordion-button collapsed"
+                                                type="button" data-bs-toggle="collapse"
+                                                data-bs-target="#collapseTalismans" style="padding: 0.5em">
+                                                <b data-i18n="characterManagement.talismans">Talismans</b>
+                                                <span id="talismanEffectiveModifierCount" class="ms-2 text-secondary small"></span>
+                                            </button>
+                                        </h2>
+                                        <div id="collapseTalismans" class="accordion-collapse collapse">
+                                            <div class="accordion-body p-2" id="talismanSlotsContainer"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- #endregion-->
                         <!-- #region Simulation Controls -->
                         <div class="row mb-2 pt-3">
                             <div class="col-md-auto">
@@ -711,7 +750,7 @@
                             <div class="col-md-auto">
                                 <button id="buttonStopSimulation" class="btn btn-danger" type="button"data-i18n="common:controls.stopSimulation">
                                     Stop Simulation
-                                </button> 
+                                </button>
                             </div>
                         </div>
                         <div class="row">
@@ -891,6 +930,10 @@
                     <div class="col-md-4" id="combatStat_totalFireResistance"></div>
                 </div>
                 <div class="row">
+                    <div class="col-md-8" data-i18n="combatStats.overallResistance">Overall Resistance:</div>
+                    <div class="col-md-4" id="combatStat_totalOverallResistance"></div>
+                </div>
+                <div class="row">
                     <div class="col-md-8" data-i18n="combatStats.lifeSteal">Life Steal:</div>
                     <div class="col-md-4" id="combatStat_lifeSteal"></div>
                 </div>
@@ -997,6 +1040,38 @@
                 <div class="row">
                     <div class="col-md-8" data-i18n="combatStats.fury">Fury:</div>
                     <div class="col-md-4" id="combatStat_fury"></div>
+                </div>
+                <div class="row">
+                    <div class="col-md-8" data-i18n="combatStats.smite">Smite:</div>
+                    <div class="col-md-4" id="combatStat_smite"></div>
+                </div>
+                <div class="row">
+                    <div class="col-md-8" data-i18n="combatStats.shatter">Shatter:</div>
+                    <div class="col-md-4" id="combatStat_shatter"></div>
+                </div>
+                <div class="row">
+                    <div class="col-md-8" data-i18n="combatStats.overkill">Overkill:</div>
+                    <div class="col-md-4" id="combatStat_overkill"></div>
+                </div>
+                <div class="row">
+                    <div class="col-md-8" data-i18n="combatStats.echo">Echo:</div>
+                    <div class="col-md-4" id="combatStat_echo"></div>
+                </div>
+                <div class="row">
+                    <div class="col-md-8" data-i18n="combatStats.fortify">Fortify:</div>
+                    <div class="col-md-4" id="combatStat_fortify"></div>
+                </div>
+                <div class="row">
+                    <div class="col-md-8" data-i18n="combatStats.consistency">Consistency:</div>
+                    <div class="col-md-4" id="combatStat_consistency"></div>
+                </div>
+                <div class="row">
+                    <div class="col-md-8" data-i18n="combatStats.talismanPower">Talisman Power:</div>
+                    <div class="col-md-4" id="combatStat_talismanPower"></div>
+                </div>
+                <div class="row">
+                    <div class="col-md-8" data-i18n="combatStats.talismanSlots">Talisman Slots:</div>
+                    <div class="col-md-4" id="combatStat_talismanSlots"></div>
                 </div>
                 <div class="row">
                     <div class="col-md-8" data-i18n="combatStats.attackSpeed">Attack Speed:</div>
@@ -1558,12 +1633,27 @@
                                             </div>
                                         </div>
                                     </div>
-                                    <div class="form-check form-switch mb-1">
-                                        <input class="form-check-input" type="checkbox" id="personalBuffsToggle">
-                                        <label class="form-check-label" for="personalBuffsToggle" data-i18n="personalBuffs.title">Personal Buffs</label>
-                                        <div id="personalBuffsBox" class="d-none">
-                                            <!-- Personal buffs will be dynamically added here -->
+                                    <div class="row g-2 align-items-center mb-1">
+                                        <div class="col-md-7">
+                                            <div class="form-check form-switch mb-0">
+                                                <input class="form-check-input" type="checkbox" id="personalBuffsToggle">
+                                                <label class="form-check-label" for="personalBuffsToggle" data-i18n="personalBuffs.title">Personal Buffs</label>
+                                            </div>
                                         </div>
+                                        <div class="col-auto">
+                                            <div class="btn-group btn-group-sm d-none" role="group" id="personalBuffsModeGroup">
+                                                <input type="radio" class="btn-check" name="personalBuffsMode" id="personalBuffsModeGlobal" value="global" checked>
+                                                <label class="btn btn-outline-secondary" for="personalBuffsModeGlobal" data-i18n="common:personalBuffs.global">Global</label>
+                                                <input type="radio" class="btn-check" name="personalBuffsMode" id="personalBuffsModePersonal" value="personal">
+                                                <label class="btn btn-outline-secondary" for="personalBuffsModePersonal" data-i18n="common:personalBuffs.perPlayer">Per Player</label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div id="personalBuffsBox" class="d-none">
+                                        <!-- Personal buffs will be dynamically added here -->
+                                    </div>
+                                    <div id="personalBuffsByPlayerBox" class="d-none mt-1">
+                                        <!-- Per player personal buffs will be dynamically added here -->
                                     </div>
                                 </div>
                             </div>
@@ -1717,13 +1807,13 @@
                     <div class="tab-content" id="myTabContent">
                         <div class="tab-pane fade show active" id="group-combat" role="tabpanel" aria-labelledby="group-combat-tab">
                             <!-- Group Combat Content -->
-                            <input type="text" id="inputSetGroupCombatAll" class="form-control mt-2" placeholder="All players import" /> 
+                            <input type="text" id="inputSetGroupCombatAll" class="form-control mt-2" placeholder="All players import" />
                             <p style="margin: 0; text-align: center;" data-i18n="common:or">OR</p>
                             <input type="text" id="inputSetGroupCombatplayer1" class="form-control mt-2" placeholder="Player 1 import" />
                             <input type="text" id="inputSetGroupCombatplayer2" class="form-control mt-2" placeholder="Player 2 import" />
-                            <input type="text" id="inputSetGroupCombatplayer3" class="form-control mt-2" placeholder="Player 3 import" />                            
+                            <input type="text" id="inputSetGroupCombatplayer3" class="form-control mt-2" placeholder="Player 3 import" />
                             <input type="text" id="inputSetGroupCombatplayer4" class="form-control mt-2" placeholder="Player 4 import" />
-                            <input type="text" id="inputSetGroupCombatplayer5" class="form-control mt-2" placeholder="Player 5 import" />   
+                            <input type="text" id="inputSetGroupCombatplayer5" class="form-control mt-2" placeholder="Player 5 import" />
                         </div>
                         <div class="tab-pane fade" id="solo" role="tabpanel" aria-labelledby="solo-tab">
                             <!-- Solo Content -->
@@ -1739,7 +1829,7 @@
             </div>
         </div>
         <!-- endregion -->
-    </div>    
+    </div>
         <!-- Wipe Events Modal -->
     <div class="modal fade" id="WipeEventsModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-xl">
@@ -1952,7 +2042,7 @@
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" data-i18n="characterManagement.house">House Rooms</h5>
+                    <h5 class="modal-title" data-i18n="sharableProfile.house">House Rooms</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
@@ -1961,6 +2051,63 @@
                     </div>
                 </div>
                 <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common:controls.close">Close</button>
+                </div>
+            </div>
+        </div>
+        <!-- #endregion -->
+    </div>
+    <div class="modal" id="labyrinthUpgradesModal" tabindex="-1">
+        <!-- #region Labyrinth Upgrades Modal -->
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" data-i18n="labyrinthPanel.upgrades">Labyrinth Upgrades</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="container-fluid">
+                        <div id="labyrinthUpgradesList"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common:controls.close">Close</button>
+                </div>
+            </div>
+        </div>
+        <!-- #endregion -->
+    </div>
+    <div class="modal" id="guildBuffsModal" tabindex="-1">
+        <!-- #region Guild Combat Buffs Modal -->
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" data-i18n="sharableProfile.shrines">Guild</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-info py-2" role="status">
+                        <div class="fw-semibold" data-i18n="common:guildCombatBuffs.importSnapshotTitle">目前基準來自這次匯入</div>
+                        <div class="small" data-i18n="common:guildCombatBuffs.importSnapshotDescription">
+                            插件會匯入目前角色的戰鬥神龕等級；缺少資料時會歸零，不會沿用上一位角色。
+                        </div>
+                    </div>
+                    <p class="text-secondary" data-i18n="common:guildCombatBuffs.description">
+                        Select the combat level purchased for each guild shrine. Lifestyle levels are not included.
+                    </p>
+                    <p class="small text-secondary" data-i18n="common:guildCombatBuffs.formulaNote">
+                        神龕效果依各角色的測試等級計算。
+                    </p>
+                    <div class="container-fluid">
+                        <div id="guildBuffsList"></div>
+                        <details class="mt-3"><summary data-i18n="guildPanel.skilling">Skilling</summary>
+                            <div id="skillingGuildBuffsList" class="mt-2"></div>
+                        </details>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" id="buttonLoadBlankPreset" class="btn btn-outline-danger" data-i18n="common:guildCombatBuffs.loadBlankPreset">載入空白角色</button>
+                    <button type="button" id="buttonResetImportedGuildCombatBuffs" class="btn btn-primary" data-i18n="common:guildCombatBuffs.resetImported">神龕恢復匯入等級</button>
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common:controls.close">Close</button>
                 </div>
             </div>
@@ -1987,48 +2134,14 @@
         </div>
         <!-- #endregion -->
     </div>
-    <div class="modal" id="guildCombatBuffsModal" tabindex="-1">
-        <!-- #region Guild Combat Buffs Modal -->
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" data-i18n="common:guildCombatBuffs.title">Guild</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="alert alert-info py-2" role="status">
-                        <div class="fw-semibold" data-i18n="common:guildCombatBuffs.importSnapshotTitle">目前基準來自這次匯入</div>
-                        <div class="small" data-i18n="common:guildCombatBuffs.importSnapshotDescription">
-                            插件會匯入目前角色的戰鬥神龕等級；缺少資料時會歸零，不會沿用上一位角色。
-                        </div>
-                    </div>
-                    <p class="text-secondary" data-i18n="common:guildCombatBuffs.description">
-                        Select the combat level purchased for each guild shrine. Lifestyle levels are not included.
-                    </p>
-                    <p class="small text-secondary" data-i18n="common:guildCombatBuffs.formulaNote">
-                        原模擬器的攻擊、命中、防禦與技能公式保持不變；神龕效果透過相同的 Buff 屬性管線加入。
-                    </p>
-                    <div class="container-fluid">
-                        <div id="guildCombatBuffsList"></div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" id="buttonLoadBlankPreset" class="btn btn-outline-danger" data-i18n="common:guildCombatBuffs.loadBlankPreset">載入空白角色</button>
-                    <button type="button" id="buttonResetImportedGuildCombatBuffs" class="btn btn-primary" data-i18n="common:guildCombatBuffs.resetImported">神龕恢復匯入等級</button>
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common:controls.close">Close</button>
-                </div>
-            </div>
-        </div>
-        <!-- #endregion -->
-    </div>
-    <script src="js/i18n.js"></script>
+    <script src="js/i18n.js?v=20261209-1"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.2.0/js/bootstrap.bundle.min.js" integrity="sha512-9GacT4119eY3AcosfWtHMsT5JyZudrexyEVzTBWV3viP/YfB9e2pEy3N7WXL3SV6ASXpTU0vzzSxsbfsuUH4sQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js" integrity="sha512-Y51n9mtKTVBh3Jbx5pZSJNDDMyY+yGe77DGtBPzRlgsf/YLCh13kSZ3JmfHGzYFCmOndraf0sQgfM654b7dJ3w==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-    <script src="bundle.js" type="module"></script>
+    <script src="bundle.js?v=20261209-1" type="module"></script>
 </body>
 <footer>
     <div style="text-align: center;">
-        <p>Credit to KuganDev, Vlad (mwisim) and AmVoidGuy<br>
+        <p>Credit to KuganDev, Vlad (mwisim), AmVoidGuy and <a href="https://shykai.github.io/MWICombatSimulatorTest/Test/">shykai Test</a><br>
         </p>
     </div>
 </footer>

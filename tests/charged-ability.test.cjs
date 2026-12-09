@@ -72,12 +72,26 @@ test("Dragonbreath uses Attack versus Defense, Overall Resistance and Dragon Sca
     const effect = new Ability("/abilities/dragonbreath", 1).abilityEffects[0];
     const defender = opponent.combatDetails;
     caster.combatDetails.attackLevel = 90;
-    Object.assign(defender, {
-        defenseLevel: 90, totalArmor: 170, totalWaterResistance: 60, totalNatureResistance: 30, totalFireResistance: 0,
-    });
+    // The Test engine derives Overall Resistance while updating combat details.
+    function setDefenses(level, armor, water, nature, fire) {
+        opponent.defenseLevel = level;
+        const resistances = { armor, water_resistance: water, nature_resistance: nature, fire_resistance: fire };
+        for (const [name, total] of Object.entries(resistances)) {
+            opponent.combatBuffs[name] = {
+                typeHrid: "/buff_types/" + name, flatBoost: total - 0.2 * level, ratioBoost: 0,
+            };
+        }
+        opponent.updateCombatDetails();
+    }
+    setDefenses(90, 170, 60, 30, 0);
+    assert.equal(defender.totalOverallResistance, 100);
     let hitRoll = 0.4999;
     t.mock.method(workerMath, "random", () => hitRoll);
-    t.mock.method(CombatUtilities, "randomInt", (min, max) => max);
+    t.mock.method(CombatUtilities, "randomInt", (min, max) => {
+        assert.equal(min, 200);
+        assert.equal(max, 400);
+        return max;
+    });
     function cast() {
         defender.currentHitpoints = defender.maxHitpoints;
         return CombatUtilities.processAttack(caster, opponent, effect);
@@ -98,7 +112,8 @@ test("Dragonbreath uses Attack versus Defense, Overall Resistance and Dragon Sca
     assert.equal(shouldDrink(), false);
     delete opponent.combatBuffs[buff.uniqueHrid];
 
-    Object.assign(defender, { defenseLevel: 190, totalArmor: -100, totalWaterResistance: 0, totalNatureResistance: 0 });
+    setDefenses(190, -100, 0, 0, 0);
+    assert.equal(defender.totalOverallResistance, -50);
     const hitChance = 100 ** 1.4 / (100 ** 1.4 + 200 ** 1.4);
     hitRoll = hitChance - 0.0001;
     assert.equal(cast().damageDone, 600);
@@ -110,12 +125,15 @@ test("Dragonbreath charges for its full cast and resolves once", async () => {
     const battle = startCast();
     assert.equal(battle.ability.isCharged, true);
     assert.equal(battle.findCast().time, 5 * second);
+    assert.equal(battle.ability.lastUsed, 0);
     checkCharge(battle, true);
     const event = battle.sim.eventQueue.getNextEvent();
     battle.sim.simulationTime = event.time;
     await battle.sim.processEvent(event);
     checkCharge(battle, false);
-    assert.equal(battle.ability.lastUsed, 5 * second);
+    // The cooldown starts when the dragon starts charging and is not restarted on impact.
+    assert.equal(battle.ability.lastUsed, 0);
+    assert.equal(battle.findCast(), null);
     assert.ok(battle.sim.simResult.attacks[battle.caster.hrid][battle.opponent.hrid][battle.ability.hrid]);
 });
 
@@ -144,7 +162,16 @@ for (const [hrid, status] of [["stunning_blow", "isStunned"], ["silencing_shot",
             hitWith(battle, hrid);
             assert.equal(battle.caster[status], true);
             assert.equal(battle.findCast(), null);
-            assert.equal(battle.ability.lastUsed, Number.MIN_SAFE_INTEGER);
+            assert.equal(battle.ability.lastUsed, playerIsCaster ? Number.MIN_SAFE_INTEGER : 0);
+            if (!playerIsCaster) {
+                battle.caster.isStunned = false;
+                battle.caster.isSilenced = false;
+                battle.caster.combatDetails.combatStats.abilityHaste = 0;
+                const canCast = time => battle.ability.shouldTrigger(time, battle.caster, battle.opponent,
+                    [battle.caster], [battle.opponent]);
+                assert.equal(canCast(20 * second - 1), false);
+                assert.equal(canCast(20 * second), true);
+            }
             checkCharge(battle, false);
         }
     });

@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         MWI 神龕模擬器橋接器
 // @namespace    https://github.com/szerra/mwi-shrine-combat-simulator
-// @version      1.0.4
-// @description  在遊戲內開啟神龕模擬器，並獨立擷取角色、隊伍、裝備、技能與神龕等級；不依賴 MWITools 或公會資料插件。
+// @version      1.0.5
+// @description  在遊戲內開啟神龕模擬器，匯入角色與隊友的裝備、技能、符石、迷宮升級和個人戰鬥神龕。
 // @author       Szerra adaptation; importer based on MWITools by bot7420, shykai, Stella
 // @license      CC-BY-NC-SA-4.0
 // @icon         https://www.milkywayidle.com/favicon.svg
@@ -31,7 +31,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "1.0.4";
+  const VERSION = "1.0.5";
   const PREFIX = "mwiShrineBridge_";
   const SIMULATOR_URL = "https://szerra.github.io/mwi-shrine-combat-simulator/";
   const GAME_SOCKET_HOSTS = [
@@ -217,11 +217,61 @@ function extractGuildCombatBuffLevels(source) {
   return inspectGuildCombatBuffLevels(source).levels;
 }
 
-function applyGuildCombatBuffLevels(playerObj, source) {
+const LABYRINTH_COMBAT_LEVELS = [
+  "labyrinthAttackSpeedLevel",
+  "labyrinthCastSpeedLevel",
+  "labyrinthCombatDamageLevel",
+  "labyrinthCriticalRateLevel",
+  "labyrinthExperienceLevel",
+];
+
+function exportCombatTalismans(talismans, characterID, client) {
+  const { maxSlotCount = 3, maxModifierCount = 4, maxGrade = 6 } = client.talismanInfo ?? {};
+  const type = "/talisman_types/combat";
+  const slots = new Map();
+  for (const talisman of talismans) {
+    if (talisman?.talismanTypeHrid !== type || !Array.isArray(talisman.modifiers)) continue;
+    if (talisman.characterID != null && String(talisman.characterID) !== String(characterID)) continue;
+    const slotIndex = Number(talisman.slotIndex);
+    if (!Number.isInteger(slotIndex) || slotIndex < 1 || slotIndex > maxSlotCount) continue;
+    const modifiers = [];
+    for (const modifier of talisman.modifiers.slice(0, maxModifierCount)) {
+      const hrid = modifier?.hrid;
+      const grade = Number(modifier?.grade);
+      if (typeof hrid !== "string" || !hrid.startsWith("/talisman_modifiers/")) continue;
+      if (!Number.isInteger(grade) || grade < 1 || grade > maxGrade) continue;
+      if (client.talismanModifierDetailMap && client.talismanModifierDetailMap[hrid]?.talismanTypeHrid !== type) continue;
+      modifiers.push({ hrid, grade });
+    }
+    if (modifiers.length) slots.set(slotIndex, { talismanTypeHrid: type, slotIndex, modifiers });
+  }
+  return [...slots.values()].sort((a, b) => a.slotIndex - b.slotIndex);
+}
+
+function applyCombatProfile(playerObj, source, client, characterID) {
   const shrineData = inspectGuildCombatBuffLevels(source);
   playerObj.guildCombatBuffLevels = shrineData.levels;
   playerObj.guildCombatBuffLevelsMissing = shrineData.missing;
   playerObj.guildCombatBuffLevelsSource = shrineData.source;
+  if (shrineData.foundAnyLevel) {
+    playerObj.guildBuffs = Object.fromEntries(
+      Object.entries(shrineData.levels)
+        .filter(([, level]) => level > 0)
+        .map(([key, level]) => [`/guild_buffs/${key}_combat`, level]),
+    );
+  }
+
+  const talismans = source.characterTalismans ?? source.slottedTalismans;
+  if (Array.isArray(talismans)) {
+    playerObj.player.slottedTalismans = exportCombatTalismans(talismans, characterID, client);
+  }
+
+  const labyrinth = {};
+  for (const key of LABYRINTH_COMBAT_LEVELS) {
+    const level = Number(source.characterInfo?.[key] ?? source.labyrinth?.[key]);
+    if (Number.isInteger(level) && level > 0 && level <= 12) labyrinth[key] = level;
+  }
+  if (Object.keys(labyrinth).length) playerObj.labyrinth = labyrinth;
 }
 
 function getStoredBattleForRoster(partyCharacterIDs) {
@@ -583,7 +633,7 @@ function constructSelfPlayerExportObjFromInitCharacterData(
   // Items
   playerObj.player.equipment = [];
   for (const item of characterObj.characterItems) {
-    if (!item.itemLocationHrid.includes("/item_locations/inventory")) {
+    if (item?.itemLocationHrid && item.count !== 0 && !item.itemLocationHrid.includes("/item_locations/inventory")) {
       playerObj.player.equipment.push({
         itemLocationHrid: item.itemLocationHrid,
         itemHrid: item.itemHrid,
@@ -686,7 +736,7 @@ function constructSelfPlayerExportObjFromInitCharacterData(
       achievement.isCompleted;
   }
 
-  applyGuildCombatBuffLevels(playerObj, characterObj);
+  applyCombatProfile(playerObj, characterObj, clientObj, characterObj.character.id);
 
   return playerObj;
 }
@@ -723,8 +773,9 @@ function constructPlayerExportObjFromStoredProfile(
   if (profile.profile.wearableItemMap) {
     for (const key in profile.profile.wearableItemMap) {
       const item = profile.profile.wearableItemMap[key];
+      if (!item?.itemHrid || item.count === 0) continue;
       playerObj.player.equipment.push({
-        itemLocationHrid: item.itemLocationHrid,
+        itemLocationHrid: item.itemLocationHrid || key,
         itemHrid: item.itemHrid,
         enhancementLevel: item.enhancementLevel,
       });
@@ -921,10 +972,8 @@ function constructPlayerExportObjFromStoredProfile(
       achievement.isCompleted;
   }
 
-  // Each teammate must use only that teammate's profile_shared shrine map.
-  // Missing profile shrine data stays at zero and is marked; never borrow the
-  // current character's or another party member's values.
-  applyGuildCombatBuffLevels(playerObj, profile.profile);
+  // Only the matching profile_shared record can supply this teammate's bonuses.
+  applyCombatProfile(playerObj, profile.profile, clientObj, profile.characterID);
 
   return playerObj;
 }
@@ -1071,14 +1120,33 @@ function constructPlayerExportObjFromStoredProfile(
       case "profile_shared":
         saveProfile(payload);
         break;
+      case "character_info_updated":
+        if (payload.characterInfo) {
+          updateCharacter((character) => {
+            character.characterInfo = payload.characterInfo;
+          });
+        }
+        break;
+      case "talismans_updated":
+        updateCharacter((character) => {
+          const talismans = new Map(
+            (character.characterTalismans ?? []).map(item => [String(item.id), item]),
+          );
+          for (const id of payload.deletedTalismanIds ?? []) talismans.delete(String(id));
+          for (const item of payload.endCharacterTalismans ?? []) {
+            if (item?.id != null) talismans.set(String(item.id), item);
+          }
+          character.characterTalismans = [...talismans.values()];
+        });
+        break;
       case "items_updated":
         updateCharacter((character) => {
           const updates = payload.endCharacterItems || payload.characterItems;
           character.characterItems = mergeByHrid(
-            character.characterItems,
+            character.characterItems ?? [],
             updates,
-            ["id", "characterItemID", "hash"],
-          );
+            ["hash", "id", "characterItemID"],
+          ).filter(item => item.count !== 0);
         });
         break;
       case "skills_updated":
@@ -1092,12 +1160,13 @@ function constructPlayerExportObjFromStoredProfile(
           );
         });
         break;
+      case "party_updated":
       case "actions_updated":
         updateCharacter((character) => {
           if (Array.isArray(payload.characterActions)) {
             character.characterActions = payload.characterActions;
           }
-          if (payload.partyInfo) character.partyInfo = payload.partyInfo;
+          if ("partyInfo" in payload) character.partyInfo = payload.partyInfo;
         });
         break;
       case "house_rooms_updated":
@@ -1126,6 +1195,7 @@ function constructPlayerExportObjFromStoredProfile(
         if (levels) {
           updateCharacter((character) => {
             character.characterGuildBuffLevelMap = levels;
+            if (payload.characterGuildBuffMap) character.characterGuildBuffMap = levels;
           });
         }
         break;

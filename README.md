@@ -12,7 +12,9 @@
 3. 組隊時，逐一打開隊友的遊戲內角色資料頁，讓橋接器保存隊友配裝與技能。
 4. 在遊戲左側導覽列點「神龕戰鬥模擬器」，它會在新分頁開啟模擬器。
 5. 在模擬器按「單人／組隊匯入」。
-6. 角色、裝備、技能、房屋、成就、戰鬥區域及五項神龕等級會一起匯入。
+6. 橋接器 1.0.5 會匯入角色、裝備、技能、房屋、成就、戰鬥區域、五項戰鬥神龕，以及腰帶、符石和迷宮升級。隊友名片未提供的迷宮等級會留空。
+
+神龕面板會保留每位隊員匯入時的等級，可以調整測試等級，再單獨還原。新版與舊版匯入格式都適用。兩者同時存在時，以新版 `guildBuffs` 為準。生活神龕不計入戰鬥，迷宮升級只套用到迷宮。
 
 橋接器只被動讀取遊戲本來就收到的 WebSocket 資料，存放在它自己的 Tampermonkey 儲存區。它不依賴 MWITools，也不讀寫 `MWI Guild Data Bridge` 的資料、API 網址、試算表或任何公會管理設定。
 
@@ -49,4 +51,5 @@ node .\tests\standalone-shrine-bridge.test.cjs
 ## Credits
 
 - Combat simulator based on the MWI Combat Simulator project by AmVoidGuy and contributors.
+- UI, data and combat engine updated from [shykai Test](https://github.com/shykai/MWICombatSimulatorTest/tree/2c558bffaf91df32c87c880d6676751db0a89ca2/Test) under the [MIT license](LICENSE).
 - Live importer based on MWITools by bot7420, shykai and Stella, under `CC-BY-NC-SA-4.0`.

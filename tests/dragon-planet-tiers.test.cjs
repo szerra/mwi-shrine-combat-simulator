@@ -42,17 +42,15 @@ before(async () => {
     worker.importScripts = url => vm.runInContext(read(new URL(url).pathname.slice(1)), worker);
     vm.runInContext(read("0.bundle.js"), worker);
     await new Promise(resolve => setImmediate(resolve));
-    let zones;
+
     worker.webpackChunkmwicombatsimulator.push([["tier-test"], {}, requireModule => {
         Monster = requireModule("./src/combatsimulator/monster.js").default;
         monsters = requireModule("./src/combatsimulator/data/combatMonsterDetailMap.json");
-        zones = requireModule("./src/combatsimulator/data/actionDetailMap.json");
     }]);
     const frontend = read("bundle.js");
     const dropFunctions = frontend.slice(frontend.indexOf("function fidDropAmount("), frontend.indexOf("function getDropProfit("));
     calculateDrops = vm.runInNewContext(dropFunctions + "\ncalcDropMaps", {
-        _combatsimulator_data_actionDetailMap_json__WEBPACK_IMPORTED_MODULE_12__: zones,
-        _combatsimulator_data_combatMonsterDetailMap_json__WEBPACK_IMPORTED_MODULE_13__: monsters,
+        _combatsimulator_data_combatMonsterDetailMap_json__WEBPACK_IMPORTED_MODULE_18__: monsters,
     });
 });
 
@@ -116,15 +114,15 @@ test("group and solo drops include T2 aura unlock, ordinary scaling, cap and fla
     }
 });
 
-test("an existing zone retains its previous stamina, XP and ordinary loot multipliers", () => {
+test("the Test build applies updated stamina, XP and ordinary loot multipliers to existing zones", () => {
     const id = "/monsters/skunk";
     const base = monsters[id];
     const tier = 3;
     const monster = new Monster(id, tier);
     monster.reset();
-    close(monster.staminaLevel, (base.combatDetails.staminaLevel + 60) * 1.75);
-    close(monster.experience, (base.experience + 15) * 2.5);
+    close(monster.staminaLevel, (base.combatDetails.staminaLevel + 60) * 2.5);
+    close(monster.experience, (base.experience + 15) * 3.7);
     const drop = base.dropTable.find(item => item.dropRate > 0 && item.dropRate < 0.5 && !item.dropRatePerDifficultyTier);
-    const expected = 1.3 * drop.dropRate * (drop.minCount + drop.maxCount) / 2;
+    const expected = 1.6 * drop.dropRate * (drop.minCount + drop.maxCount) / 2;
     close(expectedLoot("smelly_planet", id, tier).get(drop.itemHrid), expected);
 });

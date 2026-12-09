@@ -67,7 +67,7 @@
         "source": "Source",
         "hitChance": "Hitchance",
         "totalExperience": "Total Experience",
-        "maxWaveReached" : "Max Wave Reached",
+        "maxWaveReached": "Max Wave Reached",
         "dungeonsCompleted": "Dungeons Completed",
         "dungeonsFailed": "Dungeons Failed",
         "averageTime": "Average Time",
@@ -75,8 +75,8 @@
         "maximumTime": "Maximum Time",
         "maxEnrageStack": "Max Stack of Enrage",
         "debuffOnLevelGap": "Debuff on Level Gap",
-        "labySuccessRate" : "Labyrinth Success Rate",
-        "labyAttemptCount" : "Labyrinth Attempt Count"
+        "labySuccessRate": "Labyrinth Success Rate",
+        "labyAttemptCount": "Labyrinth Attempt Count"
     },
     "selectPlayer": "SelectPlayer",
     "selectAllOrNot": "Select / Deselect All",
@@ -87,8 +87,8 @@
     "simDungeon": "Sim Dungeon",
     "simulationSettings": "Simulation Settings",
     "allZonesData": "All Zones Data",
-    "simulateAllZonesResults" : "Simulate All Zones Results",
-    "exportToCSV" : "Export To CSV",
+    "simulateAllZonesResults": "Simulate All Zones Results",
+    "exportToCSV": "Export To CSV",
     "zoneName": "Zone Name",
     "immportexportSet": "Import/Export Set",
     "groupCombat": "Group Combat",
@@ -105,35 +105,43 @@
     "to": " to ",
     "dealDamage": " deal damage ",
     "playersHp": "Players HP: ",
-    "Experiment" : {
-        "ExperimentalFeatures" : "Experimental Features",
-        "batchSimFromJson" : "Run batch simulations from JSON files",
-        "uploadAndRun" : "Upload & Run",
-        "download" : "Download Results",
-        "dungeonStartWave" : "Dungeon Start Wave",
-        "wave" : "Wave",
-        "hpMpVisualization" : "HP/MP Visualization Charts",
-        "enableHpMpVisualization" : "Enable HP/MP Timeline Charts",
-        "hpOverTime" : "HP Over Time",
-        "mpOverTime" : "MP Over Time",
-        "timeInSeconds" : "Time (seconds)",
-        "waitingForData" : "Waiting for simulation data..."
+    "Experiment": {
+        "ExperimentalFeatures": "Experimental Features",
+        "batchSimFromJson": "Run batch simulations from JSON files",
+        "uploadAndRun": "Upload & Run",
+        "download": "Download Results",
+        "dungeonStartWave": "Dungeon Start Wave",
+        "wave": "Wave",
+        "hpMpVisualization": "HP/MP Visualization Charts",
+        "enableHpMpVisualization": "Enable HP/MP Timeline Charts",
+        "hpOverTime": "HP Over Time",
+        "mpOverTime": "MP Over Time",
+        "timeInSeconds": "Time (seconds)",
+        "waitingForData": "Waiting for simulation data..."
     },
-    "simLabyrinth" : "Sim Labyrinth",
-    "simAllLabyrinths" : "Sim All Labyrinths",
-    "roomLevel" : "Room Level",
+    "simLabyrinth": "Sim Labyrinth",
+    "simAllLabyrinths": "Sim All Labyrinths",
+    "roomLevel": "Room Level",
+    "talisman": {
+        "effectiveModifierCount": "Effective modifiers: {{count}}",
+        "specialModifierOnlyHighest": "Only the highest grade of the same special modifier takes effect"
+    },
+    "personalBuffs": {
+        "global": "Global",
+        "perPlayer": "Per Player"
+    },
     "guildCombatBuffs": {
         "title": "Guild",
         "description": "Select the effective personal combat-buff level for each guild shrine. Skilling levels are not included. After the shrine is upgraded, the matching personal buff level must still be purchased.",
         "importSnapshotTitle": "The current baseline comes from this import",
         "importSnapshotDescription": "The importer supplies the current character's combat shrine levels. Missing data resets to zero instead of reusing another character's values.",
-        "formulaNote": "The original attack, accuracy, defense, and ability formulas are unchanged. Shrine effects enter through the same buff-stat pipeline.",
+        "formulaNote": "Each party member uses their own test levels. Reset restores only the current player.",
         "shrine": "Shrine",
         "effect": "Official effect",
         "currentLevel": "Current level",
         "testLevel": "Test level",
         "resetImported": "Reset shrines to imported levels",
-        "loadBlankPreset": "Load blank players",
+        "loadBlankPreset": "Clear all players",
         "force": "Shrine of Force",
         "forceEffect": "Per level: Damage +0.3%",
         "tempo": "Shrine of Tempo",
@@ -143,6 +151,8 @@
         "rarity": "Shrine of Rarity",
         "rarityEffect": "Per level: Combat Rare Find +1.5%",
         "scholar": "Shrine of Scholar",
-        "scholarEffect": "Per level: Combat Experience +0.5%"
+        "scholarEffect": "Per level: Combat Experience +0.5%",
+        "baseline": "Baseline",
+        "levelDelta": "levels"
     }
 }

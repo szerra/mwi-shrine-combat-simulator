@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, "..");
 const scriptPath = path.join(root, "MWI-Shrine-Simulator-Bridge.user.js");
 const source = fs.readFileSync(scriptPath, "utf8");
 
-assert.match(source, /@version\s+1\.0\.4\b/);
+assert.match(source, /@version\s+1\.0\.5\b/);
 assert.match(source, /characterGuildBuffLevelMap/);
 assert.match(source, /神龕戰鬥模擬器/);
 assert.match(source, /https:\/\/szerra\.github\.io\/mwi-shrine-combat-simulator\//);
@@ -198,12 +198,22 @@ assert.deepEqual(
   },
 );
 
+const combatType = "/talisman_types/combat";
+const speed = { hrid: "/talisman_modifiers/attack_speed", grade: 4 };
+const haste = { hrid: "/talisman_modifiers/ability_haste", grade: 5 };
+const activeStone = { talismanTypeHrid: combatType, slotIndex: 2, modifiers: [speed] };
+const belt = { itemLocationHrid: "/item_locations/belt", itemHrid: "/items/large_talisman_belt", enhancementLevel: 12 };
 api.handleGamePayload({
   type: "init_client_data",
   actionDetailMap: {
     "/actions/combat/fly": { combatZoneInfo: { isDungeon: false } },
   },
   abilityDetailMap: {},
+  talismanInfo: { maxGrade: 6, maxSlotCount: 3, maxModifierCount: 4 },
+  talismanModifierDetailMap: {
+    [speed.hrid]: { talismanTypeHrid: combatType },
+    [haste.hrid]: { talismanTypeHrid: combatType },
+  },
 });
 api.handleGamePayload({
   type: "init_character_data",
@@ -217,7 +227,15 @@ api.handleGamePayload({
     { skillHrid: "/skills/ranged", level: 100 },
     { skillHrid: "/skills/magic", level: 100 },
   ],
-  characterItems: [],
+  characterItems: [{ ...belt, hash: "old-belt", count: 1 }],
+  characterTalismans: [
+    { ...activeStone, id: 101, characterID: 233068, pendingModifiers: [haste] },
+    { ...activeStone, id: 102, slotIndex: 0 },
+    { ...activeStone, id: 103, slotIndex: 3, characterID: "teammate-1" },
+    { ...activeStone, id: 104, slotIndex: 1, talismanTypeHrid: "/talisman_types/skilling" },
+    { ...activeStone, id: 105, slotIndex: 1, modifiers: [{ ...speed, grade: 7 }] },
+  ],
+  characterInfo: { labyrinthAttackSpeedLevel: 8, labyrinthExperienceLevel: 4, labyrinthSkillingSuccessLevel: 10 },
   actionTypeFoodSlotsMap: { "/action_types/combat": [null, null, null] },
   actionTypeDrinkSlotsMap: { "/action_types/combat": [null, null, null] },
   combatUnit: { combatAbilities: [] },
@@ -247,6 +265,28 @@ const selfExport = JSON.parse(exportObj[1]);
 assert.equal(playerNames[0], "SZERRA");
 assert.equal(importedPositions[0], true);
 assert.equal(selfExport.guildCombatBuffLevels.force, 9);
+assert.deepEqual(selfExport.guildBuffs, { "/guild_buffs/force_combat": 9 });
+assert.deepEqual(selfExport.player.equipment, [belt]);
+assert.deepEqual(selfExport.player.slottedTalismans, [activeStone]);
+assert.deepEqual(selfExport.labyrinth, { labyrinthAttackSpeedLevel: 8, labyrinthExperienceLevel: 4 });
+
+api.handleGamePayload({
+  type: "talismans_updated",
+  deletedTalismanIds: ["101"],
+  endCharacterTalismans: [{ ...activeStone, id: 102, slotIndex: 1, modifiers: [haste] }],
+});
+api.handleGamePayload({ type: "character_info_updated", characterInfo: {
+  labyrinthCombatDamageLevel: 12, labyrinthCriticalRateLevel: 2, labyrinthCastSpeedLevel: 5,
+} });
+api.handleGamePayload({ type: "items_updated", endCharacterItems: [
+  { hash: "old-belt", count: 0 }, { ...belt, hash: "new-belt", enhancementLevel: 15, count: 1 },
+] });
+const updatedSelf = JSON.parse(api.constructGroupExportObj()[0][1]);
+assert.deepEqual(updatedSelf.player.slottedTalismans, [{ ...activeStone, slotIndex: 1, modifiers: [haste] }]);
+assert.deepEqual(updatedSelf.labyrinth, {
+  labyrinthCombatDamageLevel: 12, labyrinthCriticalRateLevel: 2, labyrinthCastSpeedLevel: 5,
+});
+assert.deepEqual(updatedSelf.player.equipment, [{ ...belt, enhancementLevel: 15 }]);
 
 saved.partyInfo = {
   party: { actionHrid: "/actions/combat/fly", difficultyTier: 0 },
@@ -255,10 +295,9 @@ saved.partyInfo = {
     2: { characterID: "teammate-1" },
   },
 };
-storage.set("mwiShrineBridge_init_character_data", JSON.stringify(saved));
-storage.set("mwiShrineBridge_profile_export_list", JSON.stringify([{
-  characterID: "teammate-1",
-  characterName: "TEAMMATE",
+api.handleGamePayload({ type: "party_updated", partyInfo: saved.partyInfo });
+api.handleGamePayload({
+  type: "profile_shared",
   profile: {
     characterSkills: [
       { characterID: "teammate-1", skillHrid: "/skills/stamina", level: 90 },
@@ -270,7 +309,9 @@ storage.set("mwiShrineBridge_profile_export_list", JSON.stringify([{
       { characterID: "teammate-1", skillHrid: "/skills/magic", level: 90 },
     ],
     sharableCharacter: { name: "TEAMMATE" },
-    wearableItemMap: {},
+    wearableItemMap: { "/item_locations/belt": { itemHrid: belt.itemHrid, enhancementLevel: 10 } },
+    slottedTalismans: [{ ...activeStone, slotIndex: 3, modifiers: [haste, speed] }],
+    characterInfo: { labyrinthCriticalRateLevel: 6 },
     equippedAbilities: [],
     abilityCombatTriggersMap: {},
     consumableCombatTriggersMap: {},
@@ -285,7 +326,7 @@ storage.set("mwiShrineBridge_profile_export_list", JSON.stringify([{
       "/guild_buffs/scholar_combat": 4,
     },
   },
-}]));
+});
 const [partyExports, partyNames, partyPositions] = api.constructGroupExportObj();
 assert.equal(partyNames[1], "TEAMMATE");
 assert.equal(partyPositions[1], true);
@@ -299,11 +340,21 @@ assert.deepEqual(teammateExport.guildCombatBuffLevels, {
 });
 assert.equal(teammateExport.guildCombatBuffLevelsMissing, false);
 assert.equal(teammateExport.guildCombatBuffLevelsSource, "guildBuffLevelMap");
+assert.deepEqual(teammateExport.guildBuffs, {
+  "/guild_buffs/force_combat": 13, "/guild_buffs/tempo_combat": 12,
+  "/guild_buffs/spirit_combat": 10, "/guild_buffs/scholar_combat": 4,
+});
+assert.deepEqual(teammateExport.player.equipment, [{ ...belt, enhancementLevel: 10 }]);
+assert.deepEqual(teammateExport.player.slottedTalismans, [{ ...activeStone, slotIndex: 3, modifiers: [haste, speed] }]);
+assert.deepEqual(teammateExport.labyrinth, { labyrinthCriticalRateLevel: 6 });
+assert.deepEqual(JSON.parse(partyExports[1]), updatedSelf);
 
 const missingShrineProfile = JSON.parse(JSON.stringify(
   JSON.parse(storage.get("mwiShrineBridge_profile_export_list"))[0],
 ));
 delete missingShrineProfile.profile.guildBuffLevelMap;
+delete missingShrineProfile.profile.characterInfo;
+delete missingShrineProfile.profile.slottedTalismans;
 storage.set(
   "mwiShrineBridge_profile_export_list",
   JSON.stringify([missingShrineProfile]),
@@ -319,6 +370,11 @@ assert.deepEqual(missingShrineTeammate.guildCombatBuffLevels, {
 });
 assert.equal(missingShrineTeammate.guildCombatBuffLevelsMissing, true);
 assert.equal(missingShrineTeammate.guildCombatBuffLevelsSource, "missing");
+assert.equal(missingShrineTeammate.guildBuffs, undefined);
+assert.equal(missingShrineTeammate.labyrinth, undefined);
+assert.equal(missingShrineTeammate.player.slottedTalismans, undefined);
+api.handleGamePayload({ type: "party_updated", partyInfo: null });
+assert.equal(api.constructGroupExportObj()[6], false);
 
 async function checkDifficultyImport() {
   const zone = "/actions/combat/fly";

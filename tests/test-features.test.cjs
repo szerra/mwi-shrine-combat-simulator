@@ -1,0 +1,147 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const { before, test } = require("node:test");
+
+const root = path.join(__dirname, "..");
+const base = {
+    hrid: "player1", staminaLevel: 160, intelligenceLevel: 160, attackLevel: 160,
+    meleeLevel: 160, defenseLevel: 160, rangedLevel: 160, magicLevel: 160,
+    equipment: {}, food: [], drinks: [], abilities: [], houseRooms: {}, achievements: {},
+};
+const legacy = { force: 9, tempo: 7, rarity: 5, spirit: 3, scholar: 14 };
+const native = {
+    "/guild_buffs/force_combat": 9, "/guild_buffs/tempo_combat": 7,
+    "/guild_buffs/rarity_combat": 5, "/guild_buffs/spirit_combat": 3, "/guild_buffs/scholar_combat": 14,
+};
+const equipment = { "/equipment_types/belt": { hrid: "/items/large_talisman_belt", enhancementLevel: 0 } };
+const labyrinthUpgrades = { "/buff_uniques/labyrinth_upgrade_cast_speed": 2 };
+let worker, Player, monsters, result;
+
+before(async () => {
+    worker = vm.createContext({
+        console, EventTarget, Event, CustomEvent, structuredClone, onmessage: null,
+        location: "https://simulator.invalid/0.bundle.js",
+        postMessage(message) {
+            if (message.type === "simulation_error") throw message.error;
+            if (message.type === "simulation_result") result = message.simResult;
+        },
+    });
+    worker.self = worker;
+    const load = name => vm.runInContext(fs.readFileSync(path.join(root, name), "utf8"), worker, { filename: name });
+    worker.importScripts = url => load(new URL(url).pathname.slice(1));
+    load("0.bundle.js");
+    await new Promise(resolve => setImmediate(resolve));
+    worker.webpackChunkmwicombatsimulator.push([["feature-test"], {}, requireModule => {
+        Player = requireModule("./src/combatsimulator/player.js").default;
+        monsters = requireModule("./src/combatsimulator/data/combatMonsterDetailMap.json");
+    }]);
+});
+
+function makePlayer(properties = {}) {
+    const player = Player.createFromDTO({ ...base, ...properties });
+    player.zoneBuffs = [];
+    player.extraBuffs = [];
+    player.generatePermanentBuffs();
+    player.reset();
+    return player;
+}
+
+async function simulate(data) {
+    let seed = 20261209;
+    vm.runInContext("Math", worker).random = () => {
+        seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+        return seed / 2 ** 32;
+    };
+    result = undefined;
+    await worker.onmessage({ data: { type: "start_simulation", extra: {}, simulationTimeLimit: 120e9, ...data } });
+    assert.ok(result?.simulatedTime >= 120e9);
+    return result;
+}
+
+function close(actual, expected) {
+    assert.ok(Math.abs(actual - expected) < 1e-9, `expected ${expected}, got ${actual}`);
+}
+
+test("legacy and native profiles apply all five shrines once, with explicit native settings taking precedence", () => {
+    const old = makePlayer({ guildCombatBuffLevels: legacy });
+    const current = makePlayer({ guildBuffs: native });
+    const both = makePlayer({ guildBuffs: native, guildCombatBuffLevels: { force: 20 } });
+    const cleared = makePlayer({ guildBuffs: {}, guildCombatBuffLevels: legacy });
+    const withSkilling = makePlayer({ guildBuffs: {
+        ...native, "/guild_buffs/rarity_skilling": 20, "/guild_buffs/scholar_skilling": 20,
+    } });
+    assert.equal(withSkilling.guildBuffs.length, 5);
+    assert.deepEqual(withSkilling.combatDetails, current.combatDetails);
+    assert.deepEqual(old.combatDetails, current.combatDetails);
+    assert.deepEqual(both.combatDetails, current.combatDetails);
+    assert.deepEqual(cleared.combatDetails, makePlayer().combatDetails);
+    assert.equal(old.guildBuffs.length, 5);
+    close(old.getBuffBoost("/buff_types/damage").ratioBoost, 0.027);
+    close(old.getBuffBoost("/buff_types/attack_speed").ratioBoost, 0.028);
+    close(old.getBuffBoost("/buff_types/cast_speed").flatBoost, 0.028);
+    close(old.getBuffBoost("/buff_types/rare_find").flatBoost, 0.075);
+    close(old.getBuffBoost("/buff_types/max_hitpoints").ratioBoost, 0.03);
+    close(old.getBuffBoost("/buff_types/max_manapoints").ratioBoost, 0.03);
+    close(old.getBuffBoost("/buff_types/wisdom").flatBoost, 0.07);
+});
+
+test("the same fight keeps each party member's own shrine levels", async () => {
+    const fight = await simulate({
+        zone: { zoneHrid: "/actions/combat/dragon_planet", difficultyTier: 0 },
+        players: [
+            { ...base, guildCombatBuffLevels: legacy },
+            { ...base, hrid: "player2", guildBuffs: { "/guild_buffs/rarity_combat": 20 } },
+            { ...base, hrid: "player3", guildBuffs: {}, guildCombatBuffLevels: legacy },
+        ],
+    });
+    assert.equal(fight.numberOfPlayers, 3);
+    close(fight.rareFindMultiplier.player1, 1.075);
+    close(fight.rareFindMultiplier.player2, 1.3);
+    close(fight.rareFindMultiplier.player3, 1);
+});
+
+function talisman(slotIndex, name, grade) {
+    return { slotIndex, talismanTypeHrid: "/talisman_types/combat", modifiers: [{ hrid: "/talisman_modifiers/" + name, grade }] };
+}
+
+test("belt slots, talisman power and the strongest duplicate special modifier apply together", () => {
+    const baseline = makePlayer({ equipment }).combatDetails;
+    const slottedTalismans = [
+        talisman(1, "max_hitpoints", 6), talisman(2, "echo", 1),
+        talisman(3, "echo", 6), talisman(4, "max_hitpoints", 6),
+    ];
+    const equipped = makePlayer({ equipment, slottedTalismans }).combatDetails;
+    assert.equal(equipped.combatStats.talismanSlots, 3);
+    close(equipped.combatStats.talismanPower, 0.2);
+    assert.equal(equipped.maxHitpoints - baseline.maxHitpoints, 96);
+    close(equipped.combatStats.echo, 0.12 * 1.2);
+    assert.deepEqual(makePlayer({ slottedTalismans }).combatDetails, makePlayer().combatDetails);
+});
+
+test("labyrinth cast-speed upgrades stack with the member's tempo shrine", () => {
+    const player = makePlayer({ labyrinthUpgrades, guildBuffs: native });
+    close(player.getBuffBoost("/buff_types/cast_speed").flatBoost, 0.02 + 0.028);
+});
+
+const labyrinthMonsters = [
+    "cyclops", "dryad", "frost_sniper", "giant_mantis", "giant_scorpion",
+    "mimic", "pyre_hunter", "salamander", "shadow_archer", "siren",
+];
+for (const name of labyrinthMonsters) {
+    test("labyrinth room 100 runs with upgrades, talismans and shrines against " + name, async () => {
+        const labyrinthHrid = "/monsters/" + name;
+        assert.equal(monsters[labyrinthHrid].isLabyrinthMonster, true);
+        const fight = await simulate({
+            players: [{
+                ...base, equipment, labyrinthUpgrades, guildCombatBuffLevels: legacy,
+                slottedTalismans: [talisman(1, "max_hitpoints", 6)],
+            }],
+            labyrinth: { labyrinthHrid, roomLevel: 100, crates: [] },
+        });
+        assert.equal(fight.labyrinthName, labyrinthHrid);
+        assert.equal(fight.roomLevel, 100);
+        assert.ok(fight.attacks[labyrinthHrid]?.player1 || fight.attacks.player1?.[labyrinthHrid]);
+    });
+}

@@ -69,6 +69,7 @@
         "totalExperience": "Total Experience",
         "maxWaveReached": "Max Wave Reached",
         "dungeonsCompleted": "Dungeons Completed",
+        "dungeonRewards": "Rewards (chance per clear / expected per hour)",
         "dungeonsFailed": "Dungeons Failed",
         "averageTime": "Average Time",
         "minimumTime": "Minimum Time",

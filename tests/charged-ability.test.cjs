@@ -67,6 +67,20 @@ function hitWith({ sim, opponent }, hrid) {
     sim.processAbilityDamageEffect(opponent, control, control.abilityEffects[0]);
 }
 
+test("Finisher applies at half health and below, before resistance", t => {
+    const { caster, opponent } = startCast();
+    caster.combatDetails.combatStats.finisher = 0.3;
+    const target = opponent.combatDetails;
+    const effect = new Ability("/abilities/dragonbreath", 1).abilityEffects[0];
+    t.mock.method(CombatUtilities, "randomInt", () => 400);
+    target.maxHitpoints = 2000;
+    target.totalOverallResistance = 100;
+    for (const [hp, expected] of [[1001, 200], [1000, 260], [999, 260]]) {
+        target.currentHitpoints = hp;
+        assert.equal(CombatUtilities.processAttack(caster, opponent, effect).damageDone, expected);
+    }
+});
+
 test("Dragonbreath uses Attack versus Defense, Overall Resistance and Dragon Scale Coffee", t => {
     const { caster, opponent } = startCast();
     const effect = new Ability("/abilities/dragonbreath", 1).abilityEffects[0];
@@ -108,7 +122,8 @@ test("Dragonbreath uses Attack versus Defense, Overall Resistance and Dragon Sca
     assert.equal(shouldDrink(), true);
     const buff = coffee.buffs[0];
     opponent.combatBuffs[buff.uniqueHrid] = buff;
-    assert.equal(cast().damageDone, 80);
+    assert.equal(buff.flatBoost, 400);
+    assert.equal(cast().damageDone, 67); // 400 damage against 100 base + 400 from the coffee.
     assert.equal(shouldDrink(), false);
     delete opponent.combatBuffs[buff.uniqueHrid];
 

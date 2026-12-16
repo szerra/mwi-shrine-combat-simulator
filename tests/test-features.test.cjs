@@ -15,7 +15,7 @@ const native = {
     "/guild_buffs/force_combat": 9, "/guild_buffs/tempo_combat": 7,
     "/guild_buffs/rarity_combat": 5, "/guild_buffs/spirit_combat": 3, "/guild_buffs/scholar_combat": 14,
 };
-const equipment = { "/equipment_types/belt": { hrid: "/items/large_talisman_belt", enhancementLevel: 0 } };
+const equipment = { "/equipment_types/belt": { hrid: "/items/orions_belt", enhancementLevel: 0 } };
 const labyrinthUpgrades = { "/buff_uniques/labyrinth_upgrade_cast_speed": 2 };
 let worker, Player, monsters, result;
 
@@ -105,6 +105,22 @@ test("the same fight keeps each party member's own shrine levels", async () => {
 function talisman(slotIndex, name, grade) {
     return { slotIndex, talismanTypeHrid: "/talisman_types/combat", modifiers: [{ hrid: "/talisman_modifiers/" + name, grade }] };
 }
+
+test("party imports preserve legacy belt slots and honor explicit top-level talismans, including an empty list", () => {
+    const ui = fs.readFileSync(path.join(root, "bundle.js"), "utf8");
+    const normalize = vm.runInNewContext(ui.slice(ui.indexOf("const legacyBelts ="), ui.indexOf("function importedPlayer(")) + "normalizeCombatLoadout");
+    const old = [talisman(1, "max_hitpoints", 6)];
+    for (const [size, current] of [["small", "talisman_belt"], ["medium", "dragon_belt"], ["large", "orions_belt"]]) {
+        const item = { itemLocationHrid: "/item_locations/belt", itemHrid: "/items/" + size + "_talisman_belt", enhancementLevel: 12 };
+        const player = { equipment: [item], slottedTalismans: old };
+        const migrated = normalize({ player });
+        assert.equal(migrated.player.equipment[0].itemHrid, "/items/" + current);
+        assert.equal(migrated.player.equipment[0].enhancementLevel, 12);
+        assert.equal(migrated.slottedTalismans, old);
+        assert.equal(normalize({ player, slottedTalismans: [] }).player.slottedTalismans.length, 0);
+        assert.equal(normalize(migrated).player.equipment[0].itemHrid, "/items/" + current);
+    }
+});
 
 test("belt slots, talisman power and the strongest duplicate special modifier apply together", () => {
     const baseline = makePlayer({ equipment }).combatDetails;

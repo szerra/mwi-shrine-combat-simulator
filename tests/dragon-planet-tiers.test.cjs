@@ -90,9 +90,9 @@ for (const [name, expected] of Object.entries(dragons)) {
     });
 }
 
-test("group and solo drops include T2 aura unlock, ordinary scaling, cap and flat rare rate", () => {
+test("group and solo drops include T1 aura unlock, ordinary scaling, cap and flat rare rate", () => {
     const auras = {frostfire_dragon: "mystic", evergreen_dragon: "guardian", sky_dragon: "critical"};
-    const auraRates = [0, 0, 0.0007, 0.0016, 0.0027, 0.004];
+    const auraRates = [0, 0.0006, 0.0014, 0.0024, 0.0036, 0.005];
     const scaleRates = [0.12, 0.144, 0.168, 0.192, 0.216, 0.24];
     for (const [name, aura] of Object.entries(auras)) {
         const id = "/monsters/" + name;
@@ -107,10 +107,12 @@ test("group and solo drops include T2 aura unlock, ordinary scaling, cap and fla
             }
         }
     }
-    const elderAuraRates = [0, 0, 0.021, 0.048, 0.081, 0.12];
+    const elderAuraRates = [0, 0.018, 0.042, 0.072, 0.108, 0.15];
+    const fragmentRates = [0.05, 0.18, 0.35, 0.56, 0.81, 1];
     for (let tier = 0; tier <= 5; tier++) {
         const drops = expectedLoot("dragon_planet", "/monsters/elder_dragon", tier);
         close(drops.get("/items/fierce_aura") || 0, elderAuraRates[tier]);
+        close(drops.get("/items/dragon_key_fragment"), fragmentRates[tier]);
     }
 });
 

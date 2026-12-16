@@ -69,6 +69,7 @@
         "totalExperience": "总经验",
         "maxWaveReached": "已完成最大波次",
         "dungeonsCompleted": "地下城的完成次数",
+        "dungeonRewards": "通关奖励（每次概率 / 每小时期望数量）",
         "dungeonsFailed": "地下城的团灭次数",
         "averageTime": "平均完成时间",
         "minimumTime": "最短完成时间",

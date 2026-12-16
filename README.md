@@ -7,6 +7,10 @@
 
 ## 建議使用方式
 
+測試服資料包含五座地下城與星座神殿的 50 波戰鬥。新舊符石格式都可以匯入，若兩者同時存在，優先採用最外層的 `slottedTalismans`。舊版一、二、三槽腰帶依序轉成 `talisman_belt`、`dragon_belt`、`orions_belt`，保留原強化等級。
+
+地下城結果按通關次數列出一般箱和精煉箱的機率與每小時期望數量，未換算成市場利潤。末名玩家和末隻怪物同時倒下時，模擬器按一次團滅處理。技能首次冷卻的隨機分布沿用上游 Test 版。這些細節仍需以伺服器實戰紀錄校準。
+
 1. 安裝「MWI 神龕模擬器橋接器」。
 2. 重新整理 Milky Way Idle，等待角色資料載入完成。
 3. 組隊時，逐一打開隊友的遊戲內角色資料頁，讓橋接器保存隊友配裝與技能。
@@ -51,5 +55,5 @@ node .\tests\standalone-shrine-bridge.test.cjs
 ## Credits
 
 - Combat simulator based on the MWI Combat Simulator project by AmVoidGuy and contributors.
-- UI, data and combat engine updated from [shykai Test](https://github.com/shykai/MWICombatSimulatorTest/tree/2c558bffaf91df32c87c880d6676751db0a89ca2/Test) under the [MIT license](LICENSE).
+- UI, data and combat engine updated from [shykai Test](https://github.com/shykai/MWICombatSimulatorTest/tree/810632e4c9ff74328fe91642c47689ef3e0f24bf/Test) under the [MIT license](LICENSE).
 - Live importer based on MWITools by bot7420, shykai and Stella, under `CC-BY-NC-SA-4.0`.

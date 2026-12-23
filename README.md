@@ -9,7 +9,7 @@
 
 測試服資料包含五座地下城與星座神殿的 50 波戰鬥。新舊符石格式都可以匯入，若兩者同時存在，優先採用最外層的 `slottedTalismans`。舊版一、二、三槽腰帶依序轉成 `talisman_belt`、`dragon_belt`、`orions_belt`，保留原強化等級。
 
-地下城結果按通關次數列出一般箱和精煉箱的機率與每小時期望數量，未換算成市場利潤。末名玩家和末隻怪物同時倒下時，模擬器按一次團滅處理。技能首次冷卻的隨機分布沿用上游 Test 版。這些細節仍需以伺服器實戰紀錄校準。
+地下城結果按通關次數列出一般箱、精煉箱和純淨符文的機率與每小時期望數量，未換算成市場利潤。一般地區掉落物沒有市場報價時，沿用物品的商店售價。末名玩家和末隻怪物同時倒下時，模擬器按一次團滅處理。技能首次冷卻的隨機分布沿用上游 Test 版。這些細節仍需以伺服器實戰紀錄校準。
 
 1. 安裝「MWI 神龕模擬器橋接器」。
 2. 重新整理 Milky Way Idle，等待角色資料載入完成。
@@ -25,6 +25,12 @@
 若遊戲沒有在重新整理時重送共用物品／技能資料，橋接器會從遊戲自己的 `initClientData` 快取補讀，因此不需要反覆重新整理。
 
 如果角色、隊友配裝或神龕剛更新，請重新整理遊戲並重新開啟有變更的隊友資料頁，再回模擬器匯入。
+
+## 2026 年 12 月 23 日測試服資料
+
+以 [12 月 21 日完整資料](https://github.com/wow121/mwi-fastsim/blob/2fdcc95b4bc2dfe6944dc5c965958b7b1344797b/web/public/data/gamedata-test.json) 為基準，採用 [12 月 22 日戰鬥資料](https://github.com/c12597259/MWICombatSimulatorTest/blob/c945e842f5df4c1cb935452a259933bcaf6231d2/src/combatsimulator/testdata/testServerCombatData.json) 及[腰帶與戰鬥符石資料](https://github.com/c12597259/MWICombatSimulatorTest/blob/c945e842f5df4c1cb935452a259933bcaf6231d2/src/combatsimulator/testdata/talismans.json)，並用[另一份同日資料](https://github.com/Metzlii/metz-combat-simulator/blob/116c4d1e837be8a402a4f195eba75132ab156ec0/server/zoneTestServerData.mjs)核對掉落與通關獎勵。
+
+依[測試服](https://test.milkywayidle.com/)詞條說明，終結只在目標 HP 低於 50% 時生效。暴亂和穿刺的額外效果只套用到對最後一名存活敵人的普攻。格擋治療按實際回復量統計，單人可自補。模擬器允許試配高等級裝備，不會依穿戴需求限制選擇。成就階級增益需完成該階級所有成就，舊設定可能需要重新匯入。
 
 ## 與公會資料插件的關係
 

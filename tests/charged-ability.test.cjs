@@ -67,7 +67,70 @@ function hitWith({ sim, opponent }, hrid) {
     sim.processAbilityDamageEffect(opponent, control, control.abilityEffects[0]);
 }
 
-test("Finisher applies at half health and below, before resistance", t => {
+test("Mayhem and Pierce bonuses apply only on the last living enemy of a basic attack", t => {
+    t.mock.method(CombatUtilities, "randomInt", () => 200);
+    function attack(bonuses, count) {
+        const { caster, sim } = startCast(true);
+        Object.assign(caster.combatDetails.combatStats, bonuses);
+        sim.enemies = Array.from({ length: count + 1 }, (_, i) => {
+            const target = new Monster("/monsters/sky_dragon");
+            target.reset();
+            target.combatDetails.totalArmor = 100;
+            target.combatDetails.currentHitpoints = i === count ? 0 : 5000;
+            return target;
+        });
+        sim.processAutoAttackEvent({ source: caster });
+        return sim.enemies.slice(0, count).map(e => 5000 - e.combatDetails.currentHitpoints);
+    }
+    assert.deepEqual(attack({}, 1), [100]);
+    assert.deepEqual(attack({ mayhem: 0.8 }, 1), [105]);
+    assert.deepEqual(attack({ mayhem: 0.8 }, 2), [100, 0]);
+    assert.deepEqual(attack({ pierce: 1 }, 2), [100, 105]);
+    assert.deepEqual(attack({ pierce: 1, armorPenetration: 0.2 }, 2), [110, 114]);
+    assert.deepEqual(attack({ pierce: 1, mayhem: 1 }, 2), [100, 110]);
+});
+
+test("parry heals one living ally by HP percentage, counts only real healing and works solo", () => {
+    const { sim, opponent: sword } = startCast();
+    const { opponent: ally } = startCast();
+    const { opponent: dead } = startCast();
+    ally.hrid = "player2";
+    dead.hrid = "player3";
+    dead.combatDetails.currentHitpoints = 0;
+    Object.assign(sword.combatDetails, { currentHitpoints: 150, maxHitpoints: 200 });
+    Object.assign(ally.combatDetails, { currentHitpoints: 180, maxHitpoints: 500 });
+    sword.combatDetails.combatStats.parry = 1;
+    assert.equal(sim.checkParry([dead, sword, ally]), sword);
+    assert.equal(ally.combatDetails.currentHitpoints, 280);
+    assert.equal(dead.combatDetails.currentHitpoints, 0);
+    assert.equal(sim.simResult.hitpointsGained.player2.parry, 100);
+    sim.checkParry([sword]);
+    sim.checkParry([sword]);
+    assert.equal(sword.combatDetails.currentHitpoints, 200);
+    assert.equal(sim.simResult.hitpointsGained.player1.parry, 50);
+});
+
+test("parried Shield Bash heals once and cannot grant defense based on an earlier hit", () => {
+    const { sim, caster, opponent } = startCast();
+    const bash = new Ability("/abilities/shield_bash", 1);
+    const [hit, buff] = bash.abilityEffects;
+    const armor = caster.combatDetails.totalArmor;
+    caster.lastDamageDone = 1234;
+    opponent.combatDetails.combatStats.parry = 1;
+    opponent.combatDetails.currentHitpoints -= 200;
+    sim.processAbilityDamageEffect(caster, bash, hit);
+    sim.processAbilityBuffEffect(caster, bash, buff);
+    assert.equal(caster.lastDamageDone, 0);
+    assert.equal(caster.combatDetails.totalArmor, armor);
+    assert.equal(sim.simResult.hitpointsGained.player1.parry, 100);
+    opponent.combatDetails.combatStats.parry = 0;
+    sim.processAbilityDamageEffect(caster, bash, hit);
+    sim.processAbilityBuffEffect(caster, bash, buff);
+    assert.ok(caster.lastDamageDone > 0);
+    assert.ok(Math.abs(caster.combatDetails.totalArmor - armor - 0.2 * caster.lastDamageDone) < 1e-8);
+});
+
+test("Finisher applies strictly below half health, before resistance", t => {
     const { caster, opponent } = startCast();
     caster.combatDetails.combatStats.finisher = 0.3;
     const target = opponent.combatDetails;
@@ -75,7 +138,7 @@ test("Finisher applies at half health and below, before resistance", t => {
     t.mock.method(CombatUtilities, "randomInt", () => 400);
     target.maxHitpoints = 2000;
     target.totalOverallResistance = 100;
-    for (const [hp, expected] of [[1001, 200], [1000, 260], [999, 260]]) {
+    for (const [hp, expected] of [[1001, 200], [1000, 200], [999, 260]]) {
         target.currentHitpoints = hp;
         assert.equal(CombatUtilities.processAttack(caster, opponent, effect).damageDone, expected);
     }

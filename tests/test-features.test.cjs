@@ -17,7 +17,7 @@ const native = {
 };
 const equipment = { "/equipment_types/belt": { hrid: "/items/orions_belt", enhancementLevel: 0 } };
 const labyrinthUpgrades = { "/buff_uniques/labyrinth_upgrade_cast_speed": 2 };
-let worker, Player, monsters, result;
+let worker, Player, monsters, result, workerModule, uiModule;
 
 before(async () => {
     worker = vm.createContext({
@@ -34,9 +34,13 @@ before(async () => {
     load("0.bundle.js");
     await new Promise(resolve => setImmediate(resolve));
     worker.webpackChunkmwicombatsimulator.push([["feature-test"], {}, requireModule => {
+        workerModule = requireModule;
         Player = requireModule("./src/combatsimulator/player.js").default;
         monsters = requireModule("./src/combatsimulator/data/combatMonsterDetailMap.json");
     }]);
+    const ui = fs.readFileSync(path.join(root, "bundle.js"), "utf8");
+    // Include Webpack's module helpers, stop before it initializes the browser app.
+    uiModule = vm.runInNewContext(ui.slice(0, ui.indexOf("/* webpack/runtime/publicPath */")) + "return __webpack_require__;})()");
 });
 
 function makePlayer(properties = {}) {
@@ -63,6 +67,43 @@ async function simulate(data) {
 function close(actual, expected) {
     assert.ok(Math.abs(actual - expected) < 1e-9, `expected ${expected}, got ${actual}`);
 }
+
+test("the UI and worker agree on gear, combat data, achievements and talisman modifiers", () => {
+    for (const key of ["itemDetailMap", "actionDetailMap", "combatMonsterDetailMap", "abilityDetailMap",
+        "achievementDetailMap", "talismanModifierDetailMap", "enhancementLevelTotalBonusMultiplierTable"]) {
+        const id = "./src/combatsimulator/data/" + key + ".json";
+        assert.deepEqual(structuredClone(uiModule(id)), structuredClone(workerModule(id)), key);
+    }
+    const items = uiModule("./src/combatsimulator/data/itemDetailMap.json");
+    for (const slot of ["boots", "gloves", "hat", "watch"]) {
+        for (const suffix of ["", "_refined"]) {
+            assert.deepEqual(structuredClone(items["/items/explorers_" + slot + suffix].equipmentDetail.combatStats), {});
+        }
+    }
+    for (const [suffix, level, power] of [["", 1500, 0.2], ["_refined", 1600, 0.216]]) {
+        const belt = items["/items/orions_belt" + suffix].equipmentDetail;
+        assert.deepEqual(structuredClone(belt.levelRequirements), [{ skillHrid: "/skills/total_level", level }]);
+        assert.equal(belt.combatStats.talismanSlots, 3);
+        close(belt.combatStats.talismanPower, power);
+    }
+});
+
+test("both Taurus Slashers use updated slash damage across the full enhancement range", () => {
+    const levels = uiModule("./src/combatsimulator/data/enhancementLevelTotalBonusMultiplierTable.json");
+    const Equipment = uiModule("./src/combatsimulator/equipment.js").default;
+    assert.equal(levels[20], 50);
+    for (const [suffix, damage, gain, finisher] of [["", 2, 0.04, 0.30], ["_refined", 2.16, 0.0432, 0.32]]) {
+        for (let enhancementLevel = 0; enhancementLevel <= 20; enhancementLevel++) {
+            const gear = { hrid: "/items/taurus_slasher" + suffix, enhancementLevel };
+            const player = makePlayer({ equipment: { "/equipment_types/two_hand": gear } });
+            const stats = player.combatDetails.combatStats;
+            const expected = damage + levels[enhancementLevel] * gain;
+            close(stats.slashDamage, expected);
+            close(stats.finisher, finisher);
+            close(Equipment.createFromDTO(gear).getCombatStat("slashDamage"), expected);
+        }
+    }
+});
 
 test("legacy and native profiles apply all five shrines once, with explicit native settings taking precedence", () => {
     const old = makePlayer({ guildCombatBuffLevels: legacy });
@@ -125,7 +166,7 @@ test("party imports preserve legacy belt slots and honor explicit top-level tali
 test("belt slots, talisman power and the strongest duplicate special modifier apply together", () => {
     const baseline = makePlayer({ equipment }).combatDetails;
     const slottedTalismans = [
-        talisman(1, "max_hitpoints", 6), talisman(2, "echo", 1),
+        talisman(0, "max_hitpoints", 6), talisman(1, "max_hitpoints", 6), talisman(2, "echo", 1),
         talisman(3, "echo", 6), talisman(4, "max_hitpoints", 6),
     ];
     const equipped = makePlayer({ equipment, slottedTalismans }).combatDetails;

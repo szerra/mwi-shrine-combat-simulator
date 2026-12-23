@@ -101,6 +101,7 @@ test("group and solo drops include T1 aura unlock, ordinary scaling, cap and fla
                 const drops = expectedLoot(zone, id, tier);
                 close(drops.get("/items/" + aura + "_aura") || 0, auraRates[tier]);
                 close(drops.get("/items/dragon_scale"), scaleRates[tier]);
+                close(drops.get("/items/power_rune") || 0, [0, 0.003, 0.007, 0.012, 0.018, 0.025][tier]);
                 close(drops.get("/items/dragon_hide"), 1);
                 const chest = monsters[id].rareDropTable.find(drop => drop.itemHrid === "/items/large_treasure_chest");
                 close(drops.get(chest.itemHrid), chest.dropRate);
@@ -113,7 +114,35 @@ test("group and solo drops include T1 aura unlock, ordinary scaling, cap and fla
         const drops = expectedLoot("dragon_planet", "/monsters/elder_dragon", tier);
         close(drops.get("/items/fierce_aura") || 0, elderAuraRates[tier]);
         close(drops.get("/items/dragon_key_fragment"), fragmentRates[tier]);
+        close(drops.get("/items/chaos_rune") || 0, [0, 0, 0.084, 0.192, 0.324, 0.48][tier]);
     }
+});
+
+test("runes from older bosses respect tier thresholds and never become negative", () => {
+    const rune = "/items/destruction_rune";
+    for (const [name, t4, t5] of [["chronofrost_sorcerer", 0.009, 0.02],
+        ["gobo_chieftain", 0, 0.01], ["demonic_overlord", 0.036, 0.08]]) {
+        for (const [tier, chance] of [0, 0, 0, 0, t4, t5].entries()) {
+            close(expectedLoot("test", "/monsters/" + name, tier).get(rune) || 0, chance);
+        }
+    }
+});
+
+test("unlisted test runes use vendor value until a market quote or custom price exists", () => {
+    const frontend = read("bundle.js");
+    const name = "/items/chaos_rune";
+    const prices = {};
+    const price = vm.runInNewContext(frontend.slice(frontend.indexOf("function dropPrice("),
+        frontend.indexOf("function getDropProfit(")) + "\ndropPrice", {
+        document: { getElementById: () => ({ value: "bid" }) }, window: { prices },
+        _combatsimulator_data_itemDetailMap_json__WEBPACK_IMPORTED_MODULE_3__: { [name]: { sellPrice: 400000 } },
+    });
+    assert.equal(price(name), 400000);
+    assert.equal(price("unknown"), 0);
+    prices[name] = { bid: -1, ask: 800000 };
+    assert.equal(price(name), 800000);
+    prices[name].bid = "700000";
+    assert.equal(price(name), 700000);
 });
 
 test("the Test build applies updated stamina, XP and ordinary loot multipliers to existing zones", () => {

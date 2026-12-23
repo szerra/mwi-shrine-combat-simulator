@@ -16,6 +16,14 @@ const templeBosses = [
     ["pegasus"], ["gemini"], ["leo"], ["taurus"], ["pegasus", "gemini"],
     ["gemini", "leo"], ["taurus", "pegasus"], ["leo", "taurus"], ["draco"], ["orion"],
 ];
+// Base, per-tier increment, and final per-clear probabilities at T1 and T2.
+const purityRates = {
+    chimerical_den: [-0.005, 0.020, 0.018, 0.049],
+    sinister_circus: [-0.006, 0.024, 0.0216, 0.0588],
+    enchanted_fortress: [-0.007, 0.028, 0.0252, 0.0686],
+    pirate_cove: [-0.008, 0.032, 0.0288, 0.0784],
+    constellation_temple: [-0.010, 0.040, 0.036, 0.098],
+};
 const baseTierZero = new Set([
     "butterjerry", "jackalope", "rabid_rabbit", "zombie_bear", "enchanted_pawn", "squawker",
     "anchor_shark", "brine_marksman", "tidal_conjuror", "elder_dragon",
@@ -89,7 +97,7 @@ for (const [area, waves, phases, bosses] of dungeons) {
         assert.deepEqual(Object.keys(dungeon.randomSpawnInfoMap).map(Number), phases);
         const pools = Object.values(dungeon.randomSpawnInfoMap);
         if (temple) {
-            assert.deepEqual(pools.map(p => [p.maxSpawnCount, p.maxTotalStrength]), [[4, 270], [4, 350], [5, 450]]);
+            assert.deepEqual(pools.map(p => [p.maxSpawnCount, p.maxTotalStrength]), [[4, 270], [5, 350], [5, 450]]);
             assert.ok(pools[2].spawns.some(s => s.combatMonsterHrid === monsterId("elder_dragon")));
         }
         for (const pool of pools) {
@@ -100,13 +108,18 @@ for (const [area, waves, phases, bosses] of dungeons) {
         }
         const prefix = "/items/" + area.split("_")[0];
         assert.equal(dungeon.keyItemHrid, prefix + "_entry_key");
+        const [base, step, t1, t2] = purityRates[area];
         assert.deepEqual(structuredClone(dungeon.rewardDropTable), [
             { itemHrid: prefix + "_chest", dropRate: 1, minCount: 1, maxCount: 1 },
             { itemHrid: prefix + "_refinement_chest", dropRate: -0.3, dropRatePerDifficultyTier: 0.6, minCount: 1, maxCount: 1 },
+            { itemHrid: "/items/purity_rune", dropRate: base, dropRatePerDifficultyTier: step, minCount: 1, maxCount: 1 },
         ]);
         for (const [difficultyTier, chance] of [0, 0.36, 1].entries()) {
             const result = { difficultyTier, dungeonsCompleted: 6 };
-            const [chest, refined] = rewards(result, dungeon.rewardDropTable, 2);
+            const [chest, refined, rune] = rewards(result, dungeon.rewardDropTable, 2);
+            const runeChance = [0, t1, t2][difficultyTier];
+            assert.ok(Math.abs(rune.chance - runeChance) < 1e-10);
+            assert.ok(Math.abs(rune.hourly - 3 * runeChance) < 1e-10);
             assert.equal(chest.hourly, 3);
             assert.equal(refined.chance, chance);
             assert.equal(refined.hourly, 3 * chance);
@@ -167,6 +180,15 @@ for (const [area, waves, phases, bosses] of dungeons) {
         });
     }
 }
+
+test("Constellation Temple can roll five light enemies starting on wave 16", t => {
+    t.mock.method(vm.runInContext("Math", worker), "random", () => 0.01);
+    const zone = new Zone("/actions/combat/constellation_temple", 2);
+    zone.encountersKilled = 14;
+    assert.equal(zone.getNextWave().length, 4);
+    assert.equal(zone.getNextWave()[0].hrid, monsterId("leo"));
+    assert.equal(zone.getNextWave().length, 5);
+});
 
 test("Constellation Temple T2 distinguishes a wipe from a five-player clear", async () => {
     const temple = "/actions/combat/constellation_temple";

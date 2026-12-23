@@ -483,17 +483,37 @@ class CombatSimulator extends EventTarget {
         // console.log("===== 团灭日志结束 =====");
     }
     
-    buildCombatLog(source, ability, target, damageDone) {
+    recordReflectedDamage(attacker, defender, result) {
+        const { thornDamageDone, thornType, thornsIsCrit, retaliationDamageDone, retaliationIsCrit, hpAfterReflection } = result;
+        if (thornDamageDone > 0) {
+            this.simResult.addAttack(defender, attacker, thornType, thornDamageDone);
+        }
+        if (defender.combatDetails.combatStats.retaliation > 0) {
+            this.simResult.addAttack(defender, attacker, "retaliation", retaliationDamageDone > 0 ? retaliationDamageDone : "miss");
+        }
+        if (!this.zone?.isDungeon || !attacker.isPlayer) return;
+
+        // Thorns land before retaliation, and both precede any life steal or HP drain.
+        if (thornDamageDone > 0) {
+            this.addToWipeLogs(this.buildCombatLog(defender, thornType, attacker,
+                thornDamageDone, thornsIsCrit, hpAfterReflection + retaliationDamageDone));
+        }
+        if (retaliationDamageDone > 0) {
+            this.addToWipeLogs(this.buildCombatLog(defender, "retaliation", attacker,
+                retaliationDamageDone, retaliationIsCrit, hpAfterReflection));
+        }
+    }
+
+    buildCombatLog(source, ability, target, damageDone, isCrit = false, afterHp = target?.combatDetails?.currentHitpoints ?? 0) {
         try {
             const sourceHrid = source?.hrid || "UNKNOWN_SOURCE";
             const targetHrid = target?.hrid || "UNKNOWN_TARGET";
             
-            const afterHp = target?.combatDetails?.currentHitpoints || 0;
             const beforeHp = Math.max(0, afterHp + damageDone);
 
             const playersHp = this.players.map(p => ({
                 hrid: p.hrid || "UNKNOWN_PLAYER",
-                current: p.combatDetails?.currentHitpoints ?? 0,
+                current: p === target ? afterHp : p.combatDetails?.currentHitpoints ?? 0,
                 max: p.combatDetails?.maxHitpoints ?? 0
             }));
             
@@ -508,7 +528,7 @@ class CombatSimulator extends EventTarget {
                 afterHp: afterHp,
                 playersHp: playersHp,
                 // enemiesHp: enemiesHp,
-                isCrit: false,
+                isCrit,
             };
         } catch (e) {
             return {
@@ -517,41 +537,6 @@ class CombatSimulator extends EventTarget {
         }
     }
 
-    generateCombatLog(source, ability, target, attackResult) {
-        try {
-            const sourceHrid = source?.hrid || "UNKNOWN_SOURCE";
-            const targetHrid = target?.hrid || "UNKNOWN_TARGET";
-            const damage = attackResult?.damageDone || 0;
-            
-            const afterHp = target?.combatDetails?.currentHitpoints || 0;
-            const beforeHp = Math.max(0, afterHp + damage);
-
-            const playersHp = this.players.map(p => ({
-                hrid: p.hrid || "UNKNOWN_PLAYER",
-                current: p.combatDetails?.currentHitpoints ?? 0,
-                max: p.combatDetails?.maxHitpoints ?? 0
-            }));
-            
-            return {
-                time: this.simulationTime,
-                wave: (this.zone.encountersKilled - 1),
-                source: sourceHrid,
-                ability: ability,
-                target: targetHrid,
-                damage: damage,
-                beforeHp: beforeHp,
-                afterHp: afterHp,
-                playersHp: playersHp,
-                // enemiesHp: enemiesHp,
-                isCrit: attackResult?.isCrit || false,
-            };
-        } catch (e) {
-            return {
-                error: `[日志生成错误] ${e.message}`
-            };
-        }
-    }
-    
     getOrderedWipeLogs() {
         const { buffer, maxSize, count } = this.wipeLogs;
         const logs = [];
@@ -938,7 +923,7 @@ class CombatSimulator extends EventTarget {
             const lastEnemy = !isParryCounter && target === aliveTargets[aliveTargets.length - 1];
             let attackResult = _combatUtilities__WEBPACK_IMPORTED_MODULE_0__["default"].processAttack(source, target, null, true, lastEnemy);
             if (this.zone?.isDungeon && target.isPlayer && attackResult.didHit && attackResult.damageDone > 0) {
-                const log = this.generateCombatLog(source, "autoAttack", target, attackResult);
+                const log = this.buildCombatLog(source, "autoAttack", target, attackResult.damageDone, attackResult.isCrit);
                 this.addToWipeLogs(log);
             }
 
@@ -1077,21 +1062,7 @@ class CombatSimulator extends EventTarget {
                 this.simResult.addManapointsGained(source, "manaLeech", attackResult.manaLeechMana);
             }
 
-            if (attackResult.thornDamageDone > 0) {
-                this.simResult.addAttack(target, source, attackResult.thornType, attackResult.thornDamageDone);
-            }
-            if (this.zone?.isDungeon && attackResult.thornDamageDone > 0 && source.isPlayer) {
-                const log = this.buildCombatLog(target, attackResult.thornType, source, attackResult.thornDamageDone);
-                this.addToWipeLogs(log);
-            }
-
-            if (target.combatDetails.combatStats.retaliation > 0) {
-                this.simResult.addAttack(target, source, "retaliation", attackResult.retaliationDamageDone > 0?attackResult.retaliationDamageDone:"miss");
-            }
-            if (this.zone?.isDungeon && attackResult.retaliationDamageDone > 0 && source.isPlayer) {
-                const log = this.buildCombatLog(target, "retaliation", source, attackResult.retaliationDamageDone);
-                this.addToWipeLogs(log);
-            }
+            this.recordReflectedDamage(source, target, attackResult);
 
             if (target.combatDetails.currentHitpoints == 0) {
                 this.eventQueue.clearEventsForUnit(target);
@@ -1922,12 +1893,7 @@ class CombatSimulator extends EventTarget {
                     this.simResult.addManapointsGained(tempSource, "manaLeech", attackResult.manaLeechMana);
                 }
 
-                if (attackResult.thornDamageDone > 0) {
-                    this.simResult.addAttack(tempTarget, tempSource, attackResult.thornType, attackResult.thornDamageDone);
-                }
-                if (tempTarget.combatDetails.combatStats.retaliation > 0) {
-                    this.simResult.addAttack(tempTarget, tempSource, "retaliation", attackResult.retaliationDamageDone > 0 ? attackResult.retaliationDamageDone : "miss");
-                }
+                this.recordReflectedDamage(tempSource, tempTarget, attackResult);
 
                 if (tempTarget.combatDetails.currentHitpoints == 0) {
                     this.eventQueue.clearEventsForUnit(tempTarget);
@@ -1975,7 +1941,7 @@ class CombatSimulator extends EventTarget {
                 isFirstTarget = false;
 
                 if (this.zone?.isDungeon && target.isPlayer && attackResult.didHit && attackResult.damageDone > 0) {
-                    const log = this.generateCombatLog(source, ability.hrid, target, attackResult);
+                    const log = this.buildCombatLog(source, ability.hrid, target, attackResult.damageDone, attackResult.isCrit);
                     this.addToWipeLogs(log);
                 }
 
@@ -2167,21 +2133,7 @@ class CombatSimulator extends EventTarget {
                     this.simResult.addAttack(source, target, "overkill", attackResult.overkillDamageDone);
                 }
 
-                if (attackResult.thornDamageDone > 0) {
-                    this.simResult.addAttack(target, source, attackResult.thornType, attackResult.thornDamageDone);
-                }
-                if (this.zone?.isDungeon && attackResult.thornDamageDone > 0 && source.isPlayer) {
-                    const log = this.buildCombatLog(target, attackResult.thornType, source, attackResult.thornDamageDone);
-                    this.addToWipeLogs(log);
-                }
-
-                if (target.combatDetails.combatStats.retaliation > 0) {
-                    this.simResult.addAttack(target, source, "retaliation", attackResult.retaliationDamageDone > 0 ? attackResult.retaliationDamageDone : "miss");
-                }
-                if (this.zone?.isDungeon && attackResult.retaliationDamageDone > 0 && source.isPlayer) {
-                    const log = this.buildCombatLog(target, "retaliation", source, attackResult.retaliationDamageDone);
-                    this.addToWipeLogs(log);
-                }
+                this.recordReflectedDamage(source, target, attackResult);
 
                 if (target.combatDetails.currentHitpoints == 0) {
                     this.eventQueue.clearEventsForUnit(target);
@@ -3327,11 +3279,13 @@ class CombatUtilities {
             }
         }
 
-        let targetCritChance = target.combatDetails.combatStats.criticalRate; // TODO ranged or not?
-        let targetCritDamage = target.combatDetails.combatStats.criticalDamage;
+        const targetCritChance = target.combatDetails.combatStats.criticalRate;
+        const targetCritDamage = target.combatDetails.combatStats.criticalDamage;
+        let thornsIsCrit = false;
+        let retaliationIsCrit = false;
 
         if (targetThornPower > 0.0 && targetResistance > -99.0) {
-            let thornsIsCrit = targetCritChance > Math.random();
+            thornsIsCrit = targetCritChance > Math.random();
 
             let penetratedSourceResistance = sourceResistance;
             if (sourceResistance > 0) {
@@ -3374,7 +3328,7 @@ class CombatUtilities {
                 (Math.pow(target.combatDetails.smashAccuracyRating, 1.4) + Math.pow(source.combatDetails.smashEvasionRating, 1.4));
 
             if (retaliationHitChance > Math.random()) {
-                let retaliationIsCrit = targetCritChance > Math.random();
+                retaliationIsCrit = targetCritChance > Math.random();
 
                 let sourceEffectiveArmor = source.combatDetails.totalArmor;
                 if (sourceEffectiveArmor > 0) {
@@ -3410,6 +3364,7 @@ class CombatUtilities {
             }
         }
 
+        const hpAfterReflection = source.combatDetails.currentHitpoints;
         let lifeStealHeal = 0;
         if (!abilityEffect && didHit && source.combatDetails.combatStats.lifeSteal > 0) {
             lifeStealHeal = source.addHitpoints(Math.floor(source.combatDetails.combatStats.lifeSteal * (damageDone + overkillDamageDone)));
@@ -3426,7 +3381,10 @@ class CombatUtilities {
             manaLeechMana = source.addManapoints(Math.floor(source.combatDetails.combatStats.manaLeech * damageDone));
         }
 
-        return { damageDone, overkillDamageDone, didHit, thornDamageDone, thornType, retaliationDamageDone, lifeStealHeal, hpDrain, manaLeechMana, isCrit};
+        return {
+            damageDone, overkillDamageDone, didHit, isCrit, lifeStealHeal, hpDrain, manaLeechMana,
+            thornDamageDone, thornType, thornsIsCrit, retaliationDamageDone, retaliationIsCrit, hpAfterReflection,
+        };
     }
 
     static processHeal(source, abilityEffect, target) {

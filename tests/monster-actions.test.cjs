@@ -4,7 +4,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { before, test } = require("node:test");
 
-let Ability, CombatSimulator, CombatUtilities, Monster, Player, monsters, abilities;
+let Ability, CombatSimulator, CombatUtilities, Monster, Player, monsters, abilities, workerMath;
 const second = 1e9;
 const maxTier = new Map();
 
@@ -39,7 +39,8 @@ before(async () => {
         }
     }]);
     // Force successful hits, CC and pierce rolls in this worker only.
-    vm.runInContext("Math", context).random = () => 0.001;
+    workerMath = vm.runInContext("Math", context);
+    workerMath.random = () => 0.001;
 });
 
 function player(hrid) {
@@ -91,6 +92,35 @@ test("every monster uses the test client's attack stats, timing, style and eleme
             target.combatDetails.currentHitpoints = target.combatDetails.maxHitpoints;
             const hit = CombatUtilities.processAttack(source, target);
             assert.equal(hit.damageDone, Math.ceil(max * (1 + (stats.autoAttackDamage || 0))), label);
+        }
+    }
+});
+
+test("Mimic has the new base interval, stab damage and HP at room level 100", () => {
+    const id = "/monsters/mimic";
+    const details = monster(id, 0, 100).combatDetails;
+    assert.equal(monsters[id].combatDetails.combatStats.attackInterval, 1.5 * second);
+    assert.equal(details.stabMaxDamage, 110);
+    assert.equal(details.maxHitpoints, 4400);
+});
+
+test("first monster cooldowns use 30–70% or 10–40% after haste, even in labyrinth and trial fights", t => {
+    const special = new Set(["critical_aura", "fierce_aura", "guardian_aura", "mystic_aura", "speed_aura",
+        "insanity", "invincible", "promote", "revive"].map(name => "/abilities/" + name));
+    const now = 119 * second;
+    let roll = 0;
+    t.mock.method(workerMath, "random", () => roll);
+    for (const entry of Object.values(monsters)) {
+        const unit = monster(entry.hrid, entry.isLabyrinthMonster || entry.isGuildMonster ? 0 : 5,
+            entry.isLabyrinthMonster ? 120 : 0);
+        for (roll of [0, 0.5, 0.999999999]) {
+            unit.reset(now);
+            for (const skill of unit.abilities.filter(Boolean)) {
+                const cooldown = skill.cooldownDuration * 100 / (100 + unit.combatDetails.combatStats.abilityHaste);
+                const fraction = special.has(skill.hrid) ? 0.1 + 0.3 * roll : 0.3 + 0.4 * roll;
+                assert.ok(Math.abs(skill.lastUsed + cooldown - now - cooldown * fraction) <= 1.001,
+                    entry.hrid + " " + skill.hrid + " roll " + roll);
+            }
         }
     }
 });

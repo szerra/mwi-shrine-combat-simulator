@@ -130,6 +130,27 @@ test("parried Shield Bash heals once and cannot grant defense based on an earlie
     assert.ok(Math.abs(caster.combatDetails.totalArmor - armor - 0.2 * caster.lastDamageDone) < 1e-8);
 });
 
+test("Provoke reduces all four defenses for six seconds, scaling by skill and capping at 50%", () => {
+    for (const [level, resistance, reduction] of [[1, 200, 0.08], [51, 200, 0.12], [51, 1000, 0.5]]) {
+        for (const isSpell of [false, true]) {
+            const { sim, caster: attacker, opponent: tank, ability } = startCast();
+            const provoke = new Ability("/abilities/provoke", level);
+            sim.processAbilityBuffEffect(tank, provoke, provoke.abilityEffects[0]);
+            tank.combatDetails.totalOverallResistance = resistance;
+            const stats = ["totalArmor", "totalWaterResistance", "totalNatureResistance", "totalFireResistance"];
+            const original = stats.map(key => attacker.combatDetails[key]);
+            if (isSpell) sim.processAbilityDamageEffect(attacker, ability, ability.abilityEffects[0]);
+            else sim.processAutoAttackEvent({ source: attacker });
+            const expiry = sim.eventQueue.getMatching(e => e.type === "provokeExposeExpiration" && e.source === attacker);
+            assert.equal(expiry?.time, 6 * second);
+            stats.forEach((key, i) => assert.ok(Math.abs(attacker.combatDetails[key] - original[i] * (1 - reduction)) < 1e-8, key));
+            sim.simulationTime = expiry.time;
+            sim.processProvokeExposeExpirationEvent(expiry);
+            assert.deepEqual(stats.map(key => attacker.combatDetails[key]), original);
+        }
+    }
+});
+
 test("Finisher applies strictly below half health, before resistance", t => {
     const { caster, opponent } = startCast();
     caster.combatDetails.combatStats.finisher = 0.3;

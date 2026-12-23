@@ -96,6 +96,41 @@ test("the UI and worker agree on gear, combat data, achievements and talisman mo
     }
 });
 
+test("December Test balance applies to +0 gear, including refined variants, bows and bulwarks", () => {
+    const items = uiModule("./src/combatsimulator/data/itemDetailMap.json");
+    const changes = {
+        chaotic_flail: { smashAccuracy: 0.80 },
+        sundering_crossbow: { rangedDamage: 1.24 },
+        regal_sword: { slashDamage: 1.60 },
+        maelstrom_plate_body: { stabDamage: 0.28, slashDamage: 0.28, smashDamage: 0.32 },
+        maelstrom_plate_legs: { stabDamage: 0.22, slashDamage: 0.22, smashDamage: 0.25 },
+        kraken_tunic: { rangedDamage: 0.18 },
+        kraken_chaps: { rangedDamage: 0.14 },
+        anchorbound_plate_body: { stabAccuracy: 0.21, slashAccuracy: 0.21, smashAccuracy: 0.21, autoAttackDamage: 0.09 },
+        anchorbound_plate_legs: { stabAccuracy: 0.17, slashAccuracy: 0.17, smashAccuracy: 0.17, autoAttackDamage: 0.09 },
+    };
+    for (const [name, stats] of Object.entries(changes)) {
+        for (const suffix of ["", "_refined"]) {
+            const hrid = "/items/" + name + suffix;
+            const slot = items[hrid].equipmentDetail.type;
+            const unit = makePlayer({ equipment: { [slot]: { hrid, enhancementLevel: 0 } } });
+            for (const [key, value] of Object.entries(stats)) {
+                close(unit.combatDetails.combatStats[key], value * (suffix ? 1.08 : 1));
+            }
+        }
+    }
+    const bows = Object.keys(items).filter(id => /_bow(?:_refined)?$/.test(id));
+    const shields = Object.keys(items).filter(id => /_bulwark(?:_refined)?$/.test(id));
+    assert.equal(bows.length, 10);
+    assert.equal(shields.length, 10);
+    for (const id of bows) assert.equal(items[id].equipmentDetail.combatStats.attackInterval, 3e9, id);
+    for (const hrid of shields) {
+        const unit = makePlayer({ equipment: { "/equipment_types/two_hand": { hrid, enhancementLevel: 0 } } });
+        assert.equal(unit.combatDetails.combatStats.primaryTraining, "/skills/defense", hrid);
+        assert.equal(unit.combatDetails.combatStats.defenseExperience, 0, hrid);
+    }
+});
+
 test("both Taurus Slashers use updated slash damage across the full enhancement range", () => {
     const levels = uiModule("./src/combatsimulator/data/enhancementLevelTotalBonusMultiplierTable.json");
     const Equipment = uiModule("./src/combatsimulator/equipment.js").default;

@@ -111,11 +111,13 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/i18next/21.6.10/i18next.min.js" integrity="sha512-4WlJJ18bTOvB8ask0iufUvS/N3NDs2NJUKXGeK9CGoFayxUASLGsiBAvMtO+dfdp+MNzaOZLStxIwc2rZz5hSg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/i18next-browser-languagedetector/6.1.3/i18nextBrowserLanguageDetector.min.js" integrity="sha512-w/1n/omCK6/QXznOMYrp+arhVcWM87ioNqNkpWyFYhDFBgLNiwUG9Omp/YGPwy5Q/p7lktUI1eXZX3nN/TDDAA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/i18next-http-backend/1.3.2/i18nextHttpBackend.min.js" integrity="sha512-6KSl9S4uqyiqhlImZ5pcEQKCU7Mk/nyr+nJQAZe9ZY9en6cUmQKG/b3v1Db/1fOiV5zdOjjwWQ/S90p7eDLxgA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <link rel="stylesheet" href="js/simulation-history.css?v=20261223-2" />
 </head>
 
 <body class="p-3">
     <div class="container-fluid">
-        <ul class="nav nav-tabs" id="playerTab" role="tablist">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+        <ul class="nav nav-tabs flex-grow-1" id="playerTab" role="tablist">
             <li class="nav-item">
                 <a contenteditable="true" class="nav-link active" id="player1-tab" data-bs-toggle="tab" href="#player1" role="tab" aria-controls="player1" aria-selected="true">Player 1</a>
             </li>
@@ -132,6 +134,16 @@
                 <a contenteditable="true" class="nav-link" id="player5-tab" data-bs-toggle="tab" href="#player5" role="tab" aria-controls="player5" aria-selected="false">Player 5</a>
             </li>
         </ul>
+        <button type="button" id="buttonSimulationHistory" class="btn history-button ms-auto"
+            data-bs-toggle="modal" data-bs-target="#simulationHistoryModal">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 4v6h6M3 10a9 9 0 1 1 1.5 7M12 7v5l3 2"/>
+            </svg>
+            <span data-i18n="common:history.title">模擬紀錄比較</span>
+            <span id="historyCount" aria-live="polite">0</span>
+        </button>
+        </div>
         <div class="row pt-3">
             <div class="col-md-5">
                 <div class="row mb-3">
@@ -958,6 +970,18 @@
                     <div class="col-md-4" id="combatStat_combatExperience"></div>
                 </div>
                 <div class="row">
+                    <div class="col-md-8" data-i18n="combatStats.combatRareFind">Combat Rare Find</div>
+                    <div class="col-md-4" id="combatStat_combatRareFind"></div>
+                </div>
+                <div class="row">
+                    <div class="col-md-8" data-i18n="combatStats.combatDropRate">Combat Drop Rate</div>
+                    <div class="col-md-4" id="combatStat_combatDropRate"></div>
+                </div>
+                <div class="row">
+                    <div class="col-md-8" data-i18n="combatStats.combatDropQuantity">Combat Drop Quantity</div>
+                    <div class="col-md-4" id="combatStat_combatDropQuantity"></div>
+                </div>
+                <div class="row">
                     <div class="col-md-8" data-i18n="combatStats.criticalRate">Critical Rate:</div>
                     <div class="col-md-4" id="combatStat_criticalRate"></div>
                 </div>
@@ -1136,8 +1160,12 @@
                 <!-- #endregion -->
             </div>
             <div class="col-md-5">
-                <div class="row mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-3 gap-2">
                     <b data-i18n="common:simulationResults.title">Simulation Results</b>
+                    <button id="buttonCompareRuns" class="btn btn-sm history-button" type="button"
+                        data-bs-toggle="modal" data-bs-target="#simulationHistoryModal" hidden>
+                        <span data-i18n="common:history.compare">比較紀錄</span>
+                    </button>
                 </div>
                 <div class="row">
                     <!-- #region Simulation Results -->
@@ -2138,10 +2166,35 @@
         </div>
         <!-- #endregion -->
     </div>
-    <script src="js/i18n.js?v=20261223-1"></script>
+    <div class="modal" id="simulationHistoryModal" tabindex="-1" aria-labelledby="historyTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title" id="historyTitle" data-i18n="common:history.title">模擬紀錄比較</h5>
+                        <div class="history-sub" data-i18n="common:history.temporary">只保留在此分頁，重新整理或關閉後清空。</div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="historyEmpty" class="text-center py-4 mb-0" data-i18n="common:history.empty">完成第一次模擬後，就能在這裡查看結果。</p>
+                    <div id="historyContent" hidden>
+                        <div id="historySelectors"></div>
+                        <div id="historyHint" class="history-sub mt-2" role="status"></div>
+                        <div id="historyComparison"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-outline-danger me-auto" id="historyClear" data-i18n="common:history.clear" disabled>清空紀錄</button>
+                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal" data-i18n="common:controls.close">關閉</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="js/i18n.js?v=20261223-2"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.2.0/js/bootstrap.bundle.min.js" integrity="sha512-9GacT4119eY3AcosfWtHMsT5JyZudrexyEVzTBWV3viP/YfB9e2pEy3N7WXL3SV6ASXpTU0vzzSxsbfsuUH4sQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js" integrity="sha512-Y51n9mtKTVBh3Jbx5pZSJNDDMyY+yGe77DGtBPzRlgsf/YLCh13kSZ3JmfHGzYFCmOndraf0sQgfM654b7dJ3w==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-    <script src="bundle.js?v=20261223-1" type="module"></script>
+    <script src="bundle.js?v=20261223-2" type="module"></script>
 </body>
 <footer>
     <div style="text-align: center;">

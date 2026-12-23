@@ -544,8 +544,8 @@ class CombatUnit {
     };
     combatBuffs = {};
     permanentBuffs = {};
-    zoneBuffs = {};
-    extraBuffs = {};
+    zoneBuffs = [];
+    extraBuffs = [];
 
     constructor() { }
 
@@ -575,11 +575,11 @@ class CombatUnit {
         let maxHitpointsRatio = this.getBuffBoost("/buff_types/max_hitpoints").ratioBoost;
         let maxManapointsRatio = this.getBuffBoost("/buff_types/max_manapoints").ratioBoost;
 
-        this.combatDetails.maxHitpoints = Math.floor(
+        this.combatDetails.maxHitpoints = Math.round(
             (10 * (10 + this.combatDetails.staminaLevel) + this.combatDetails.combatStats.maxHitpoints)
             * (1 + this.combatDetails.combatStats.maxHitpointsRatio + maxHitpointsRatio)
         );
-        this.combatDetails.maxManapoints = Math.floor(
+        this.combatDetails.maxManapoints = Math.round(
             (10 * (10 + this.combatDetails.intelligenceLevel) + this.combatDetails.combatStats.maxManapoints)
             * (1 + this.combatDetails.combatStats.maxManapointsRatio + maxManapointsRatio)
         );
@@ -662,6 +662,7 @@ class CombatUnit {
         this.combatDetails.combatStats.fireAmplify += this.getBuffBoost("/buff_types/fire_amplify").flatBoost;
         this.combatDetails.combatStats.healingAmplify += this.getBuffBoost("/buff_types/healing_amplify").flatBoost;
 
+        const baseAttackInterval = this.combatDetails.combatStats.attackInterval;
         this.combatDetails.combatStats.attackInterval /= (1 + (this.combatDetails.attackLevel / 2000));
 
         let baseAttackSpeed = this.combatDetails.combatStats.attackSpeed;
@@ -674,6 +675,7 @@ class CombatUnit {
 
         // Attack interval has a hard floor of 0.5s
         this.combatDetails.combatStats.attackInterval = Math.max(5e8, this.combatDetails.combatStats.attackInterval);
+        this.combatDetails.totalAttackSpeed = baseAttackInterval / this.combatDetails.combatStats.attackInterval - 1;
 
         let baseArmor = 0.2 * this.combatDetails.defenseLevel + this.combatDetails.combatStats.armor;
         this.combatDetails.totalArmor = baseArmor;
@@ -835,6 +837,7 @@ class CombatUnit {
     }
 
     generatePermanentBuffs() {
+        this.permanentBuffs = {};
         for (let i = 0; i < this.houseRooms.length; i++) {
             this.houseRooms[i].buffs.forEach(buff => {
                 this.addPermanentBuff(buff);
@@ -1380,7 +1383,7 @@ class Player extends _combatUnit__WEBPACK_IMPORTED_MODULE_1__["default"] {
         player.food = dto.food.map((food) => (food ? _consumable__WEBPACK_IMPORTED_MODULE_2__["default"].createFromDTO(food) : null));
         player.drinks = dto.drinks.map((drink) => (drink ? _consumable__WEBPACK_IMPORTED_MODULE_2__["default"].createFromDTO(drink) : null));
         player.abilities = dto.abilities.map((ability) => (ability ? _ability__WEBPACK_IMPORTED_MODULE_0__["default"].createFromDTO(ability) : null));
-        Object.entries(dto.houseRooms).forEach(houseRoom => {
+        Object.entries(dto.houseRooms ?? {}).forEach(houseRoom => {
             if (houseRoom[1] > 0) {
                 player.houseRooms.push(new _houseRoom__WEBPACK_IMPORTED_MODULE_4__["default"](houseRoom[0], houseRoom[1]))
             }
@@ -1398,7 +1401,7 @@ class Player extends _combatUnit__WEBPACK_IMPORTED_MODULE_1__["default"] {
             }
         });
 
-        player.achievements = new _achievement__WEBPACK_IMPORTED_MODULE_7__["default"](dto.achievements);
+        player.achievements = new _achievement__WEBPACK_IMPORTED_MODULE_7__["default"](dto.achievements ?? {});
 
         player.debuffOnLevelGap = dto.debuffOnLevelGap;
 
@@ -1910,7 +1913,7 @@ class Trigger {
   \************************/
 /***/ ((module) => {
 
-module.exports = {"2026年12月23日":["金牛關刀 +0 斬擊傷害從 192% 調到 200%，精煉版從 207.36% 調到 216%，同步調整強化成長。終結在目標 HP 低於 50% 時生效。","君王之劍格擋時，為存活隊員中 HP 比例最低者回復最多 100 HP。盾擊被格擋後不再沿用上次傷害加防。","對最後一個敵人普攻時，混沌連枷的暴亂增加 5% 傷害，裂空之弩的穿刺增加 10% 護甲穿透。單一敵人也適用。","獵戶腰帶 ★ 的總等級需求更新為 1600。新增探險家裝備及 7 項成就，未裝入腰帶的符石不提供加成。","星座神殿第 16 到 30 波的隨機敵人上限調至 5 隻。更新 13 種怪物的符文掉落和五座地下城的純淨符文獎勵。"],"2026年12月16日":["同步測試服星座神殿、怪物技能、巨龍掉落、腰帶及終結效果。","相容新版及舊版符石資料，舊腰帶依原本的槽數對應新版腰帶。"],"2026年12月14日":["星座神殿补丁更新"],"2026年12月9日":["同步 shykai Test 版的戰鬥與掉落計算，新增腰帶、符石、迷宮升級、首領觸發條件和分人增益。","保留隊員各自的神龕比較與還原功能，支援新舊匯入格式。"],"2026年12月8日":["新增測試服巨龍星球、冰火龍、常青龍、天空龍，四個區域均支援 T0～T5 與批次模擬。","加入遠古巨龍的首領場、可打斷的龍息蓄力，以及龍鱗咖啡的抗性效果。"],"2026年12月7日":["相关战斗逻辑优化"],"2026年12月6日":["巨龙星球补丁更新"],"2026年12月5日":["巨龙星球补丁"],"2026年11月21日":["新增战斗特殊词缀稳定，用于自动攻击伤害计算","新增多个生活特殊词缀 （Abundance、Prosperity、Invigoration、Conservation、Epiphany）","调整部分符石词缀的数值"],"2026年11月19日":["支持腰带和符石系统","支持5个特殊符石词缀","支持boss状态触发器"],"2026年9月30日":["支持迷宫升级","支持神龛增益"],"2026年5月5日":["更新装备数据和本地化名称"],"2026年4月7日":["增加字段显示迷宫尝试次数和迷宫成功率"],"2026年3月5日":["优化狂怒相关的模拟性能"],"2026年3月3日":["支持迷宫封印对应的个人增益"],"2026年2月24日":["更新迷宫补丁的数据","新增支持迷宫单体/批量模拟"],"2026年2月1日":["修正战斗等级计算的精度","修正地下城完成或失败后重新进入战斗的时间间隔 by wangchyan","修正诅咒和削弱的持续时间 by wangchyan","修正诅咒和狂怒的触发逻辑 by wangchyan","修正地下城团灭重置机制的部分逻辑 by wangchyan","修复守护光环和速度光环部分增益未正确受对应等级加强的异常 by wangchyan","修复无敌技能未正确影响韧性数值的缺陷 by wangchyan","修复初次进入战斗时未能优先吃喝的异常 by wangchyan","战斗时长相关的统计现在仅计算已完成的战斗，不再包含当前未结束的战斗 by wangchyan"],"2026年1月11日":["修复trigger错误计算已阵亡单位的问题 by wangchyan"],"2025年12月31日":["实验性功能新增HP/MP可视化图表 by wangchyan","修复防御伤害未正确受damge加成的异常 by wangchyan","修复守护光环的治疗加成效果未生效的异常 by wangchyan","修复快速治疗等技能未正确选择最低%生命为目标的错误 by wangchyan"],"2025年12月30日":["地下城增加最短完成时间记录"],"2025年12月24日":["修复技能释放选择的缺陷，之前可能存在异常缺蓝等情况"],"2025年12月18日":["支持成就系统及对应buff效果","地下城怪物的掉落不再生效"],"2025年12月6日":["修复游戏更新后技能在无trigger情况下由[]变为null时造成的异常"],"2025年11月7日":["兼容支持从CN镜像站调用API获取价格"],"2025年10月14日":["修复怪物攻击间隔数值未能适配攻击等级的问题"],"2025年9月17日":["修复暴击光环的trigger缺陷"],"2025年9月9日":["复活时不再错误的清空所有buff","团灭日志增加反伤、荆棘和DOT伤害记录"],"2025年8月21日":["增加单挑战斗批量模拟和对应怪物选项","增加MooPass和社区buff的选项及对应功能","精炼装备数值加强","秘法主教属性削弱","init_client_info_v1.20250819.0.json游戏数据更新"],"2025年8月20日":["修复经验和掉落计算在极端情况下的可能异常"],"2025年8月19日":["合并Test和Temp分支的rework内容","init_client_info_v1.20250818.0.json游戏数据更新"],"2025年8月18日":["修复贯穿技能可能对相同目标造成重复伤害的问题","修复团灭日志在黑夜模式下的显示异常","战斗等级公式更新","钟乳石魔像的荆棘数值调整","init_client_info_v1.20250626.0_0817.json游戏数据更新"],"2025年8月16日":["增加停止模拟按钮 by BKN46","增加技能顺序调整按钮 by BKN46","增加团灭日志 by TruthLight","怪物属性更新","奥术反射更名为报应","init_client_info_v1.20250626.0_0815.json游戏数据更新"],"2025年8月14日":["怪物属性更新","远程和法师装备属性调整","反伤计算上限调整","修复战斗间隔释放技能的异常","修复技能释放判断逻辑的异常","法力值耗尽比例更加准确","调整远程经验的15%和魔法经验的12%映射到攻击经验","init_client_info_v1.20250626.0_0813.json游戏数据更新"],"2025年8月11日":["怪物属性更新","近战和物理技能施法时间更新","盾击和重锤数值调整","双手盾防御经验加成调整","init_client_info_v1.20250626.0_0811.json游戏数据更新"],"2025年8月8日":["实现组队等级差过大时对掉落和经验的惩罚","实现怪物经验随狂暴进度百分比增加","暴击光环数值调整","增加战斗等级数值显示","增加等级差距惩罚数值显示","init_client_info_v1.20250626.0_0807.json游戏数据更新"],"2025年8月7日":["修复组队战斗时一些重复物品掉落数量异常的缺陷 by contr4l","init_client_info_v1.20250626.0_0806.json游戏数据更新"],"2025年8月3日":["怪物狂暴机制及对应trigger生效","精炼装备更新，护符数值调整，守护光环增加闪避率","init_client_info_v1.20250626.0_0802.json游戏数据更新","狂怒层数修正为5层","招架结算机制调整"],"2025年7月31日":["物品数据和怪物属性更新","尖刺外壳和奥术反射重做","强化数值更新","删除异常trigger","狮鹫盾的虚弱重做","君王剑招架对队友生效","狂怒特效最大层数修正为6层","涟漪特效增加10MP恢复","反伤正确显示其命中率","反伤机制调整","同步双手盾属性和反伤荆棘技能数值的调整"],"2025年7月22日":["暴击光环受远程等级加成","光环基础数值和等级加成调整"],"2025年7月17日":["批量模拟支持勾选星球","经验分配比例调整至30%+70%","光环及对应trigger，并按对应技能等级百分比加成","水火自然默认调整为元素光环","init_client_info_v1.20250626.0_0717.json游戏数据更新"],"2025年7月11日":["怪物经验和技能等级公式更新","闪避和抗性计算公式更新","力量更替为近战以及对应的兼容","init_client_info_v1.20250626.0_0711.json游戏数据更新"],"2025年7月10日":["修复贯穿技能由敌人释放时可能多次击中相同目标的缺陷"],"2025年7月9日":["掉落和掉率调整","经验调整","疫病射击和破甲之刺调整","怪物自动恢复移除","疫病射击trigger调整","获取价格使用官方API"],"2025年7月7日":["怪物属性缩放和地图多难度","法师技能调整和装备上'技能伤害'词缀生效","攻击等级和房屋等级对施法速度的影响生效","物品调整","精准重做以攻击等级计算","TEST 远程魔法经验的10%映射到攻击经验！","经验重做和护符装备"]};
+module.exports = {"2026年12月23日":["角色面板現在會計入房屋、成就和戰鬥神龕。面板與模擬的最大 HP、MP 都在所有加成套用後四捨五入。","按右上角「模擬紀錄比較」可比較兩次模擬的設定與結果。勾選「固定基準」可持續對照同一筆紀錄。紀錄只留在本分頁，重新整理或關閉後清空。","金牛關刀 +0 斬擊傷害從 192% 調到 200%，精煉版從 207.36% 調到 216%，同步調整強化成長。終結在目標 HP 低於 50% 時生效。","君王之劍格擋時，為存活隊員中 HP 比例最低者回復最多 100 HP。盾擊被格擋後不再沿用上次傷害加防。","對最後一個敵人普攻時，混沌連枷的暴亂增加 5% 傷害，裂空之弩的穿刺增加 10% 護甲穿透。單一敵人也適用。","獵戶腰帶 ★ 的總等級需求更新為 1600。新增探險家裝備及 7 項成就，未裝入腰帶的符石不提供加成。","星座神殿第 16 到 30 波的隨機敵人上限調至 5 隻。更新 13 種怪物的符文掉落和五座地下城的純淨符文獎勵。"],"2026年12月16日":["同步測試服星座神殿、怪物技能、巨龍掉落、腰帶及終結效果。","相容新版及舊版符石資料，舊腰帶依原本的槽數對應新版腰帶。"],"2026年12月14日":["星座神殿补丁更新"],"2026年12月9日":["同步 shykai Test 版的戰鬥與掉落計算，新增腰帶、符石、迷宮升級、首領觸發條件和分人增益。","保留隊員各自的神龕比較與還原功能，支援新舊匯入格式。"],"2026年12月8日":["新增測試服巨龍星球、冰火龍、常青龍、天空龍，四個區域均支援 T0～T5 與批次模擬。","加入遠古巨龍的首領場、可打斷的龍息蓄力，以及龍鱗咖啡的抗性效果。"],"2026年12月7日":["相关战斗逻辑优化"],"2026年12月6日":["巨龙星球补丁更新"],"2026年12月5日":["巨龙星球补丁"],"2026年11月21日":["新增战斗特殊词缀稳定，用于自动攻击伤害计算","新增多个生活特殊词缀 （Abundance、Prosperity、Invigoration、Conservation、Epiphany）","调整部分符石词缀的数值"],"2026年11月19日":["支持腰带和符石系统","支持5个特殊符石词缀","支持boss状态触发器"],"2026年9月30日":["支持迷宫升级","支持神龛增益"],"2026年5月5日":["更新装备数据和本地化名称"],"2026年4月7日":["增加字段显示迷宫尝试次数和迷宫成功率"],"2026年3月5日":["优化狂怒相关的模拟性能"],"2026年3月3日":["支持迷宫封印对应的个人增益"],"2026年2月24日":["更新迷宫补丁的数据","新增支持迷宫单体/批量模拟"],"2026年2月1日":["修正战斗等级计算的精度","修正地下城完成或失败后重新进入战斗的时间间隔 by wangchyan","修正诅咒和削弱的持续时间 by wangchyan","修正诅咒和狂怒的触发逻辑 by wangchyan","修正地下城团灭重置机制的部分逻辑 by wangchyan","修复守护光环和速度光环部分增益未正确受对应等级加强的异常 by wangchyan","修复无敌技能未正确影响韧性数值的缺陷 by wangchyan","修复初次进入战斗时未能优先吃喝的异常 by wangchyan","战斗时长相关的统计现在仅计算已完成的战斗，不再包含当前未结束的战斗 by wangchyan"],"2026年1月11日":["修复trigger错误计算已阵亡单位的问题 by wangchyan"],"2025年12月31日":["实验性功能新增HP/MP可视化图表 by wangchyan","修复防御伤害未正确受damge加成的异常 by wangchyan","修复守护光环的治疗加成效果未生效的异常 by wangchyan","修复快速治疗等技能未正确选择最低%生命为目标的错误 by wangchyan"],"2025年12月30日":["地下城增加最短完成时间记录"],"2025年12月24日":["修复技能释放选择的缺陷，之前可能存在异常缺蓝等情况"],"2025年12月18日":["支持成就系统及对应buff效果","地下城怪物的掉落不再生效"],"2025年12月6日":["修复游戏更新后技能在无trigger情况下由[]变为null时造成的异常"],"2025年11月7日":["兼容支持从CN镜像站调用API获取价格"],"2025年10月14日":["修复怪物攻击间隔数值未能适配攻击等级的问题"],"2025年9月17日":["修复暴击光环的trigger缺陷"],"2025年9月9日":["复活时不再错误的清空所有buff","团灭日志增加反伤、荆棘和DOT伤害记录"],"2025年8月21日":["增加单挑战斗批量模拟和对应怪物选项","增加MooPass和社区buff的选项及对应功能","精炼装备数值加强","秘法主教属性削弱","init_client_info_v1.20250819.0.json游戏数据更新"],"2025年8月20日":["修复经验和掉落计算在极端情况下的可能异常"],"2025年8月19日":["合并Test和Temp分支的rework内容","init_client_info_v1.20250818.0.json游戏数据更新"],"2025年8月18日":["修复贯穿技能可能对相同目标造成重复伤害的问题","修复团灭日志在黑夜模式下的显示异常","战斗等级公式更新","钟乳石魔像的荆棘数值调整","init_client_info_v1.20250626.0_0817.json游戏数据更新"],"2025年8月16日":["增加停止模拟按钮 by BKN46","增加技能顺序调整按钮 by BKN46","增加团灭日志 by TruthLight","怪物属性更新","奥术反射更名为报应","init_client_info_v1.20250626.0_0815.json游戏数据更新"],"2025年8月14日":["怪物属性更新","远程和法师装备属性调整","反伤计算上限调整","修复战斗间隔释放技能的异常","修复技能释放判断逻辑的异常","法力值耗尽比例更加准确","调整远程经验的15%和魔法经验的12%映射到攻击经验","init_client_info_v1.20250626.0_0813.json游戏数据更新"],"2025年8月11日":["怪物属性更新","近战和物理技能施法时间更新","盾击和重锤数值调整","双手盾防御经验加成调整","init_client_info_v1.20250626.0_0811.json游戏数据更新"],"2025年8月8日":["实现组队等级差过大时对掉落和经验的惩罚","实现怪物经验随狂暴进度百分比增加","暴击光环数值调整","增加战斗等级数值显示","增加等级差距惩罚数值显示","init_client_info_v1.20250626.0_0807.json游戏数据更新"],"2025年8月7日":["修复组队战斗时一些重复物品掉落数量异常的缺陷 by contr4l","init_client_info_v1.20250626.0_0806.json游戏数据更新"],"2025年8月3日":["怪物狂暴机制及对应trigger生效","精炼装备更新，护符数值调整，守护光环增加闪避率","init_client_info_v1.20250626.0_0802.json游戏数据更新","狂怒层数修正为5层","招架结算机制调整"],"2025年7月31日":["物品数据和怪物属性更新","尖刺外壳和奥术反射重做","强化数值更新","删除异常trigger","狮鹫盾的虚弱重做","君王剑招架对队友生效","狂怒特效最大层数修正为6层","涟漪特效增加10MP恢复","反伤正确显示其命中率","反伤机制调整","同步双手盾属性和反伤荆棘技能数值的调整"],"2025年7月22日":["暴击光环受远程等级加成","光环基础数值和等级加成调整"],"2025年7月17日":["批量模拟支持勾选星球","经验分配比例调整至30%+70%","光环及对应trigger，并按对应技能等级百分比加成","水火自然默认调整为元素光环","init_client_info_v1.20250626.0_0717.json游戏数据更新"],"2025年7月11日":["怪物经验和技能等级公式更新","闪避和抗性计算公式更新","力量更替为近战以及对应的兼容","init_client_info_v1.20250626.0_0711.json游戏数据更新"],"2025年7月10日":["修复贯穿技能由敌人释放时可能多次击中相同目标的缺陷"],"2025年7月9日":["掉落和掉率调整","经验调整","疫病射击和破甲之刺调整","怪物自动恢复移除","疫病射击trigger调整","获取价格使用官方API"],"2025年7月7日":["怪物属性缩放和地图多难度","法师技能调整和装备上'技能伤害'词缀生效","攻击等级和房屋等级对施法速度的影响生效","物品调整","精准重做以攻击等级计算","TEST 远程魔法经验的10%映射到攻击经验！","经验重做和护符装备"]};
 
 /***/ }),
 
@@ -2151,7 +2154,7 @@ module.exports = /*#__PURE__*/JSON.parse('{"/talisman_modifiers/ability_damage":
 /******/ 		// This function allow to reference async chunks
 /******/ 		__webpack_require__.u = (chunkId) => {
 /******/ 			// return url for filenames based on template
-/******/ 			return "" + chunkId + ".bundle.js?v=20261223-1";
+/******/ 			return "" + chunkId + ".bundle.js?v=20261223-2";
 /******/ 		};
 /******/ 	})();
 /******/
@@ -2335,16 +2338,40 @@ window.noRngProfit = 0;
 
 // #region Worker
 
+// A single in-flight request owns the form until it completes or is cancelled.
+// Capture before posting. The user can edit every player while the worker runs.
+const runHistory = createRunHistory({
+    i18n: i18next,
+    combatDetails: getPermanentCombatDetails,
+    economy: expectedEconomy,
+});
+let pendingRun = null;
+
+function finishRun(results) {
+    const snapshot = pendingRun;
+    pendingRun = null;
+    buttonStartSimulation.disabled = false;
+    buttonStopSimulation.style.display = "none";
+    if (snapshot && results?.length) {
+        runHistory.record(snapshot, results);
+    }
+}
+
+function dispatchSimulation(target, request, handler) {
+    pendingRun = runHistory.capture(request, "player" + currentPlayerTabId);
+    target.onmessage = handler;
+    target.onerror = () => finishRun();
+    target.postMessage(request);
+}
+
 function onWorkerMessage(event) {
     switch (event.data.type) {
         case "simulation_result":
             progressbar.style.width = "100%";
             progressbar.innerHTML = "100% (" + ((Date.now() - simStartTime) / 1000).toFixed(2) + "s)";
-            //console.log("SIM RESULTS: ", event.data.simResult);
+            finishRun([event.data.simResult]);
             showSimulationResult(event.data.simResult);
             updateContent();
-            buttonStartSimulation.disabled = false;
-            buttonStopSimulation.style.display = 'none';
             document.getElementById('buttonShowAllSimData').style.display = 'none';
             break;
         case "simulation_progress":
@@ -2357,6 +2384,7 @@ function onWorkerMessage(event) {
             }
             break;
         case "simulation_error":
+            finishRun();
             showErrorModal(event.data.error.toString());
             break;
     }
@@ -2368,10 +2396,13 @@ function onMultiWorkerMessage(event) {
         case "simulation_result_allLabyrinths":
             progressbar.style.width = "100%";
             progressbar.innerHTML = "100% (" + ((Date.now() - simStartTime) / 1000).toFixed(2) + "s)";
+            finishRun(event.data.simResults);
+            if (!event.data.simResults.length) {
+                showErrorModal(i18next.t("common:history.noAreas"));
+                break;
+            }
             showAllSimulationResults(event.data.simResults);
             updateContent();
-            buttonStartSimulation.disabled = false;
-            buttonStopSimulation.style.display = 'none';
             document.getElementById('buttonShowAllSimData').style.display = 'block';
             break;
         case "simulation_progress":
@@ -2380,6 +2411,7 @@ function onMultiWorkerMessage(event) {
             progressbar.innerHTML = progress + "% (" + ((Date.now() - simStartTime) / 1000).toFixed(2) + "s)";
             break;
         case "simulation_error":
+            finishRun();
             showErrorModal(event.data.error.toString());
             break;
     }
@@ -2442,7 +2474,8 @@ function initHouseRoomsModal() {
         levelInput.addEventListener("input", function (e) {
             let inputValue = e.target.value;
             const hrid = e.target.dataset.houseHrid;
-            player.houseRooms[hrid] = parseInt(inputValue);
+            player.houseRooms[hrid] = parseInt(inputValue, 10) || 0;
+            updateUI();
         });
 
         levelCol.appendChild(levelInput);
@@ -2790,6 +2823,27 @@ function applyLabyrinthUpgradesToState(labyrinth) {
     }
 }
 
+// An imported profile may omit unbuilt rooms and incomplete achievements.
+// Reset missing entries too, so nothing carries over from the previous tab.
+function applyProfileBuffsToState(profile) {
+    player.houseRooms = {};
+    for (const input of document.querySelectorAll("[data-house-hrid]")) {
+        const hrid = input.dataset.houseHrid;
+        const level = Number(profile.houseRooms?.[hrid]) || 0;
+        player.houseRooms[hrid] = level;
+        input.value = level || "";
+    }
+    player.achievements = {};
+    for (const input of document.querySelectorAll("[data-achievement-hrid]")) {
+        const hrid = input.dataset.achievementHrid;
+        input.checked = Boolean(profile.achievements?.[hrid]);
+        player.achievements[hrid] = input.checked;
+    }
+    refreshAchievementStatics();
+    applyLabyrinthUpgradesToState(profile.labyrinth);
+    applyGuildBuffsToState(normalizeGuildBuffs(profile));
+}
+
 function refreshAchievementStatics() {
     let tierMap = Object.values(_combatsimulator_data_achievementTierDetailMap_json__WEBPACK_IMPORTED_MODULE_22__).sort((a, b) => a.sortIndex - b.sortIndex);
     for(const tier of Object.values(tierMap)) {
@@ -2799,6 +2853,7 @@ function refreshAchievementStatics() {
 
         const stat = document.getElementById(`AchTier${tier.sortIndex}Statics`);
         stat.innerText = `(${done}/${total})`;
+        stat.dataset.checked = String(done !== total);
         if (done == total) {
             // set to green
             stat.classList.remove("text-secondary");
@@ -2850,8 +2905,8 @@ function initAchievementsModal(){
                 const hrid = check.dataset.achievementHrid;
                 player.achievements[hrid] = check.checked;
             }
-            cardStatics.dataset.checked = cardStatics.dataset.checked == "true" ? "false" : "true";
             refreshAchievementStatics();
+            updateUI();
         });
         cardHeader.appendChild(cardStatics);
 
@@ -2875,6 +2930,7 @@ function initAchievementsModal(){
                 player.achievements[hrid] = e.target.checked;
 
                 refreshAchievementStatics();
+                updateUI();
             });
             formCheck.appendChild(input);
 
@@ -3044,8 +3100,23 @@ function setCombatStatValue(element, displayValue, rawValue) {
     }
 }
 
+// Rebuild from the editable maps just as the worker does. Keep the original
+// maps intact and leave encounter-specific buffs out of the character panel.
+function getPermanentCombatDetails(source = player) {
+    const preview = _combatsimulator_player_js__WEBPACK_IMPORTED_MODULE_1__["default"].createFromDTO({
+        ...source,
+        equipment: source.equipment ?? {},
+        guildBuffs: normalizeGuildBuffs(source),
+        labyrinthUpgrades: {},
+        food: [], drinks: [], abilities: [],
+    });
+    preview.generatePermanentBuffs();
+    preview.reset();
+    return preview.combatDetails;
+}
+
 function updateCombatStatsUI() {
-    player.updateCombatDetails();
+    player.combatDetails = getPermanentCombatDetails();
 
     let combatStyleElement = document.getElementById("combatStat_combatStyleHrid");
     let combatStyle = player.combatDetails.combatStats.combatStyleHrid;
@@ -3131,6 +3202,9 @@ function updateCombatStatsUI() {
         "criticalRate",
         "criticalDamage",
         "combatExperience",
+        "combatRareFind",
+        "combatDropRate",
+        "combatDropQuantity",
         "taskDamage",
         "armorPenetration",
         "waterPenetration",
@@ -3170,7 +3244,7 @@ function updateCombatStatsUI() {
 
     ].forEach((stat) => {
         let element = document.getElementById("combatStat_" + stat);
-        let rawValue = player.combatDetails.combatStats[stat];
+        let rawValue = stat === "attackSpeed" ? player.combatDetails.totalAttackSpeed : player.combatDetails.combatStats[stat];
         let value = (100 * rawValue).toLocaleString([], {
             minimumFractionDigits: 0,
             maximumFractionDigits: 4,
@@ -4298,10 +4372,9 @@ function showSimulationResult(simResult) {
     revenueModalTable.innerHTML = '<th data-i18n=\"marketplacePanel.item\">Item</th><th data-i18n=\"marketplacePanel.price\">Price</th><th data-i18n=\"common:amount\">Amount</th><th data-i18n=\"common:total\">Total</th>';
     let noRngRevenueModalTable = document.querySelector("#noRngRevenueTable > tbody");
     noRngRevenueModalTable.innerHTML = '<th data-i18n=\"marketplacePanel.item\">Item</th><th data-i18n=\"marketplacePanel.price\">Price</th><th data-i18n=\"common:amount\">Amount</th><th data-i18n=\"common:total\">Total</th>';
-    let playerToDisplay = "player1";
-    if (selectedPlayers.includes(parseInt(currentPlayerTabId))) {
-        playerToDisplay = "player" + currentPlayerTabId;
-    }
+    const activeId = "player" + currentPlayerTabId;
+    const playerToDisplay = simResult.dropRateMultiplier[activeId] ? activeId
+        : Object.keys(simResult.dropRateMultiplier).find(id => simResult.dropRateMultiplier[id]);
     if (!simResult.dropRateMultiplier[playerToDisplay]) {
         return;
     }
@@ -4767,7 +4840,7 @@ function fidDropAmount(dropAmount) {
   return Math.random() < fracPart ? intPart + 1 : intPart;
 }
 
-function calcDropMaps(simResult, playerToDisplay) {
+function calcDropMaps(simResult, playerToDisplay, rollDrops = true) {
     let dropRateMultiplier = simResult.dropRateMultiplier[playerToDisplay];
     let rareFindMultiplier = simResult.rareFindMultiplier[playerToDisplay];
     let combatDropQuantity = simResult.combatDropQuantity[playerToDisplay];
@@ -4811,7 +4884,7 @@ function calcDropMaps(simResult, playerToDisplay) {
                 dropObject.noRngDropAmount += simResult.deaths[monster] * dropObject.dropRate * ((dropObject.dropMax + dropObject.dropMin) / 2) * (1 + debuffOnLevelGap) * (1 + combatDropQuantity) / numberOfPlayers;
             }
 
-            for (let i = 0; i < simResult.deaths[monster]; i++) {
+            for (let i = 0; rollDrops && i < simResult.deaths[monster]; i++) {
                 for (let dropObject of dropMap.values()) {
                     let chance = Math.random();
                     if (chance <= dropObject.dropRate / numberOfPlayers) {
@@ -4858,9 +4931,9 @@ function calcDropMaps(simResult, playerToDisplay) {
 }
 
 // Test-only drops (including runes) may not appear in the live market feed.
-function dropPrice(name) {
+function dropPrice(name, selectId = "selectPrices_drops") {
     const item = window.prices?.[name];
-    const side = document.getElementById("selectPrices_drops").value;
+    const side = document.getElementById(selectId).value;
     const other = side === "bid" ? "ask" : "bid";
     for (const price of [item?.[side], item?.[other], item?.vendor,
         _combatsimulator_data_itemDetailMap_json__WEBPACK_IMPORTED_MODULE_3__[name]?.sellPrice]) {
@@ -4869,8 +4942,8 @@ function dropPrice(name) {
     return 0;
 }
 
-function getDropProfit(simResult, playerToDisplay) {
-    let { totalDropMap, noRngTotalDropMap } = calcDropMaps(simResult, playerToDisplay);
+function expectedEconomy(simResult, playerToDisplay) {
+    const { noRngTotalDropMap } = calcDropMaps(simResult, playerToDisplay, false);
 
     let noRngTotal = 0;
     for (let [name, dropAmount] of noRngTotalDropMap.entries()) {
@@ -4878,42 +4951,15 @@ function getDropProfit(simResult, playerToDisplay) {
         noRngTotal += price * dropAmount;
     }
 
-    let consumablesUsed = simResult.consumablesUsed?.[playerToDisplay];
-
-    if (consumablesUsed) {
-        consumablesUsed = Object.entries(consumablesUsed).sort((a, b) => b[1] - a[1]);
-    } else {
-        consumablesUsed = [];
-    }
-
     let expenses = 0;
-    for (const [consumable, amount] of consumablesUsed) {
-        let price = -1;
-        let expensesSetting = document.getElementById('selectPrices_consumables').value;
-        if (window.prices) {
-            let item = window.prices[consumable];
-            if (item) {
-                if (expensesSetting == 'bid') {
-                    if (item['bid'] !== -1) {
-                        price = item['bid'];
-                    } else if (item['ask'] !== -1) {
-                        price = item['ask'];
-                    }
-                } else if (expensesSetting == 'ask') {
-                    if (item['ask'] !== -1) {
-                        price = item['ask'];
-                    } else if (item['bid'] !== -1) {
-                        price = item['bid'];
-                    }
-                }
-                if (price == -1) {
-                    price = item['vendor'];
-                }
-            }
-        }
-        expenses += price * amount;
+    for (const [consumable, amount] of Object.entries(simResult.consumablesUsed?.[playerToDisplay] ?? {})) {
+        expenses += dropPrice(consumable, "selectPrices_consumables") * amount;
     }
+    return { noRngTotal, expenses };
+}
 
+function getDropProfit(simResult, playerToDisplay) {
+    const { noRngTotal, expenses } = expectedEconomy(simResult, playerToDisplay);
     simResult["noRngRevenue"] = (noRngTotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     simResult["expenses"] = (expenses).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     simResult["noRngProfit"] = (noRngTotal - expenses).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -5287,29 +5333,7 @@ function showConsumablesUsed(simResult, playerToDisplay) {
         let tableRow = '<tr class="' + consumable + '"><td data-i18n="itemNames.';
         tableRow += consumable;
         tableRow += '"></td><td contenteditable="true">';
-        let price = -1;
-        let expensesSetting = document.getElementById('selectPrices_consumables').value;
-        if (window.prices) {
-            let item = window.prices[consumable];
-            if (item) {
-                if (expensesSetting == 'bid') {
-                    if (item['bid'] !== -1) {
-                        price = item['bid'];
-                    } else if (item['ask'] !== -1) {
-                        price = item['ask'];
-                    }
-                } else if (expensesSetting == 'ask') {
-                    if (item['ask'] !== -1) {
-                        price = item['ask'];
-                    } else if (item['bid'] !== -1) {
-                        price = item['bid'];
-                    }
-                }
-                if (price == -1) {
-                    price = item['vendor'];
-                }
-            }
-        }
+        const price = dropPrice(consumable, "selectPrices_consumables");
         tableRow += price;
         tableRow += '</td><td>';
         tableRow += amount;
@@ -5880,9 +5904,14 @@ function initSimulationControls() {
             alert("You need to select at least one player to sim.");
             return;
         }
-        // buttonStartSimulation.disabled = true;
+        buttonStartSimulation.disabled = true;
         buttonStopSimulation.style.display = 'block';
-        startSimulation(selectedPlayers);
+        try {
+            startSimulation(selectedPlayers);
+        } catch (error) {
+            finishRun();
+            showErrorModal(error.toString());
+        }
     });
 
     buttonStopSimulation.style.display = 'none';
@@ -5903,8 +5932,7 @@ function initSimulationControls() {
             worker.worker.terminate();
         }
 
-        buttonStartSimulation.disabled = false;
-        buttonStopSimulation.style.display = 'none';
+        finishRun();
     });
 }
 
@@ -6041,8 +6069,7 @@ function startSimulation(selectedPlayers) {
         if (!worker) {
             worker = new Worker(new URL(/* worker import */ __webpack_require__.p + __webpack_require__.u("src_multiWorker_js-_004d3"), __webpack_require__.b));
         }
-        worker.onmessage = onWorkerMessage;
-        worker.postMessage(workerMessage);
+        dispatchSimulation(worker, workerMessage, onWorkerMessage);
     } else if (simAllLabyrinthsToggle.checked) {
         let gameLabyrinths = Object.values(_combatsimulator_data_combatMonsterDetailMap_json__WEBPACK_IMPORTED_MODULE_18__)
         .filter((monster) => monster.isLabyrinthMonster === true)
@@ -6071,8 +6098,7 @@ function startSimulation(selectedPlayers) {
         if (!multiWorker) {
             multiWorker = new Worker(new URL(/* worker import */ __webpack_require__.p + __webpack_require__.u("src_multiWorker_js-_004d0"), __webpack_require__.b));
         }
-        multiWorker.onmessage = onMultiWorkerMessage;
-        multiWorker.postMessage(workerMessage);
+        dispatchSimulation(multiWorker, workerMessage, onMultiWorkerMessage);
     } else if (simAllZonesToggle.checked || simAllSoloToggle.checked) {
         let targetHrids = {};
 
@@ -6121,8 +6147,7 @@ function startSimulation(selectedPlayers) {
         if (!multiWorker) {
             multiWorker = new Worker(new URL(/* worker import */ __webpack_require__.p + __webpack_require__.u("src_multiWorker_js-_004d4"), __webpack_require__.b));
         }
-        multiWorker.onmessage = onMultiWorkerMessage;
-        multiWorker.postMessage(workerMessage);
+        dispatchSimulation(multiWorker, workerMessage, onMultiWorkerMessage);
     }
 }
 
@@ -6134,7 +6159,8 @@ function parsePlayerJson(playerJson, hrid) {
         drinks: [],
         abilities: [],
         ...playerJson.player,
-        houseRooms: playerJson.houseRooms,
+        houseRooms: playerJson.houseRooms ?? {},
+        achievements: playerJson.achievements ?? {},
         labyrinthUpgrades: convertLabyrinthExportToUpgrades(playerJson.labyrinth),
         guildBuffs: normalizeGuildBuffs(playerJson),
     };
@@ -6168,11 +6194,11 @@ function parsePlayerJson(playerJson, hrid) {
     }
     const player = _combatsimulator_player_js__WEBPACK_IMPORTED_MODULE_1__["default"].createFromDTO(playerData)
     player.updateCombatDetails();
-    player.houseRooms = playerJson.houseRooms;
+    player.houseRooms = playerData.houseRooms;
     // JSON batch jobs below only target regular zones, never labyrinth rooms.
     player.labyrinthUpgrades = {};
     player.guildBuffs = playerData.guildBuffs;
-    player.achievements = playerJson.achievements ?? {};
+    player.achievements = playerData.achievements;
     return player;
 }
 // read JSON file to simulate
@@ -6320,6 +6346,7 @@ function renderWipeEvents(simResult) {
     const waveBadge = document.getElementById('wipeWaveBadge');
     const timeInfo = document.getElementById('wipeTimeInfo');
 
+    selector.onchange = null;
     selector.innerHTML = '';
     logsContainer.innerHTML = '';
 
@@ -6345,9 +6372,9 @@ function renderWipeEvents(simResult) {
     selector.value = 0;
     renderSelectedWipeEvent(0, simResult);
 
-    selector.addEventListener('change', () => {
+    selector.onchange = () => {
         renderSelectedWipeEvent(selector.value, simResult);
-    });
+    };
 }
 
 // 渲染选中的团灭事件
@@ -6827,49 +6854,8 @@ function loadEquipmentSetIntoUI(equipmentSet) {
     triggerMap = equipmentSet.triggerMap;
     fixTriggerMap(triggerMap);
 
-    if (equipmentSet.houseRooms) {
-        for (const room in equipmentSet.houseRooms) {
-            const field = document.querySelector('[data-house-hrid="' + room + '"]');
-            if (equipmentSet.houseRooms[room]) {
-                field.value = equipmentSet.houseRooms[room];
-            } else {
-                field.value = '';
-            }
-        }
-        player.houseRooms = equipmentSet.houseRooms;
-    } else {
-        let houseRooms = Object.values(_combatsimulator_data_houseRoomDetailMap_json__WEBPACK_IMPORTED_MODULE_4__);
-        for (const room of Object.values(houseRooms)) {
-            const field = document.querySelector('[data-house-hrid="' + room.hrid + '"]');
-            field.value = '';
-            player.houseRooms[room.hrid] = 0;
-        }
-    }
-
-    applyLabyrinthUpgradesToState(equipmentSet.labyrinth);
-    applyGuildBuffsToState(normalizeGuildBuffs(equipmentSet));
+    applyProfileBuffsToState(equipmentSet);
     applySlottedTalismansToState(equipmentSet.slottedTalismans);
-
-    if (equipmentSet.achievements) {
-        for (const achievement in equipmentSet.achievements) {
-            const field = document.querySelector('[data-achievement-hrid="' + achievement + '"]');
-            if (!field) continue;
-            if (equipmentSet.achievements[achievement]) {
-                field.checked = true;
-            } else {
-                field.checked = false;
-            }
-            player.achievements[achievement] = field.checked;
-        }
-    } else {
-        let achievements = Object.values(_combatsimulator_data_achievementDetailMap_json__WEBPACK_IMPORTED_MODULE_23__);
-        for (const detail of Object.values(achievements)) {
-            const field = document.querySelector('[data-achievement-hrid="' + detail.hrid + '"]');
-            field.checked = false;
-            player.achievements[detail.hrid] = false;
-        }
-    }
-    refreshAchievementStatics();
 
     updateState();
     updateUI();
@@ -7136,48 +7122,7 @@ function doSoloImport() {
 
     applySlottedTalismansToState(importSet.player?.slottedTalismans);
 
-    if (importSet.houseRooms) {
-        for (const room in importSet.houseRooms) {
-            const field = document.querySelector('[data-house-hrid="' + room + '"]');
-            if (importSet.houseRooms[room]) {
-                field.value = importSet.houseRooms[room];
-            } else {
-                field.value = '';
-            }
-        }
-        player.houseRooms = importSet.houseRooms;
-    } else {
-        let houseRooms = Object.values(_combatsimulator_data_houseRoomDetailMap_json__WEBPACK_IMPORTED_MODULE_4__);
-        for (const room of Object.values(houseRooms)) {
-            const field = document.querySelector('[data-house-hrid="' + room.hrid + '"]');
-            field.value = '';
-            player.houseRooms[room.hrid] = 0;
-        }
-    }
-
-    applyLabyrinthUpgradesToState(importSet.labyrinth);
-    applyGuildBuffsToState(normalizeGuildBuffs(importSet));
-
-    if (importSet.achievements) {
-        for (const achievement in importSet.achievements) {
-            const field = document.querySelector('[data-achievement-hrid="' + achievement + '"]');
-            if (!field) continue;
-            if (importSet.achievements[achievement]) {
-                field.checked = true;
-            } else {
-                field.checked = false;
-            }
-            player.achievements[achievement] = field.checked;
-        }
-    } else {
-        let achievements = Object.values(_combatsimulator_data_achievementDetailMap_json__WEBPACK_IMPORTED_MODULE_23__);
-        for (const detail of Object.values(achievements)) {
-            const field = document.querySelector('[data-achievement-hrid="' + detail.hrid + '"]');
-            field.checked = false;
-            player.achievements[detail.hrid] = false;
-        }
-    }
-    refreshAchievementStatics();
+    applyProfileBuffsToState(importSet);
 
     if ("zone" in importSet) {
         let zoneSelect = document.getElementById("selectZone");
@@ -7345,51 +7290,7 @@ function updateNextPlayer(currentPlayerNumber) {
 
     applySlottedTalismansToState(importSet.player?.slottedTalismans);
 
-    { // reset all houseRooms
-        let houseRooms = Object.values(_combatsimulator_data_houseRoomDetailMap_json__WEBPACK_IMPORTED_MODULE_4__);
-        for (const room of Object.values(houseRooms)) {
-            const field = document.querySelector('[data-house-hrid="' + room.hrid + '"]');
-            field.value = '';
-            player.houseRooms[room.hrid] = 0;
-        }
-    }
-    if (importSet.houseRooms) {
-        for (const room in importSet.houseRooms) {
-            const field = document.querySelector('[data-house-hrid="' + room + '"]');
-            if (importSet.houseRooms[room]) {
-                field.value = importSet.houseRooms[room];
-            } else {
-                field.value = '';
-            }
-        }
-        player.houseRooms = importSet.houseRooms;
-    }
-
-    applyLabyrinthUpgradesToState(importSet.labyrinth);
-    applyGuildBuffsToState(normalizeGuildBuffs(importSet));
-
-    { // reset all achievements
-        let achievements = Object.values(_combatsimulator_data_achievementDetailMap_json__WEBPACK_IMPORTED_MODULE_23__);
-        for (const detail of Object.values(achievements)) {
-            const field = document.querySelector('[data-achievement-hrid="' + detail.hrid + '"]');
-            field.checked = false;
-            player.achievements[detail.hrid] = false;
-        }
-    }
-    if (importSet.achievements) {
-        for (const achievement in importSet.achievements) {
-            const field = document.querySelector('[data-achievement-hrid="' + achievement + '"]');
-            if (!field) continue;
-            if (importSet.achievements[achievement]) {
-                field.checked = true;
-                player.achievements[achievement] = true;
-            } else {
-                field.checked = false;
-                player.achievements[achievement] = false;
-            }
-        }
-    }
-    refreshAchievementStatics();
+    applyProfileBuffsToState(importSet);
 }
 
 function showErrorModal(error) {
@@ -7932,3 +7833,6 @@ updateUI();
 
 /******/ })()
 ;
+
+// Keep the Webpack bootstrap independently loadable by the data verification tests.
+import { createRunHistory } from "./js/simulation-history.js?v=20261223-2";

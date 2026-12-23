@@ -2560,8 +2560,8 @@ class CombatUnit {
     };
     combatBuffs = {};
     permanentBuffs = {};
-    zoneBuffs = {};
-    extraBuffs = {};
+    zoneBuffs = [];
+    extraBuffs = [];
 
     constructor() { }
 
@@ -2591,13 +2591,12 @@ class CombatUnit {
         let maxHitpointsRatio = this.getBuffBoost("/buff_types/max_hitpoints").ratioBoost;
         let maxManapointsRatio = this.getBuffBoost("/buff_types/max_manapoints").ratioBoost;
 
-        // Scaled monster levels can be fractional. Match initializeCombatDetails on the test server.
-        const roundPool = this.isPlayer ? Math.floor : Math.round;
-        this.combatDetails.maxHitpoints = roundPool(
+        // Round once, after applying all flat and percentage bonuses.
+        this.combatDetails.maxHitpoints = Math.round(
             (10 * (10 + this.combatDetails.staminaLevel) + this.combatDetails.combatStats.maxHitpoints)
             * (1 + this.combatDetails.combatStats.maxHitpointsRatio + maxHitpointsRatio)
         );
-        this.combatDetails.maxManapoints = roundPool(
+        this.combatDetails.maxManapoints = Math.round(
             (10 * (10 + this.combatDetails.intelligenceLevel) + this.combatDetails.combatStats.maxManapoints)
             * (1 + this.combatDetails.combatStats.maxManapointsRatio + maxManapointsRatio)
         );
@@ -2680,6 +2679,7 @@ class CombatUnit {
         this.combatDetails.combatStats.fireAmplify += this.getBuffBoost("/buff_types/fire_amplify").flatBoost;
         this.combatDetails.combatStats.healingAmplify += this.getBuffBoost("/buff_types/healing_amplify").flatBoost;
 
+        const baseAttackInterval = this.combatDetails.combatStats.attackInterval;
         this.combatDetails.combatStats.attackInterval /= (1 + (this.combatDetails.attackLevel / 2000));
         if (!this.isPlayer) {
             this.combatDetails.combatStats.attackInterval = Math.floor(this.combatDetails.combatStats.attackInterval);
@@ -2695,6 +2695,7 @@ class CombatUnit {
 
         // Attack interval has a hard floor of 0.5s
         this.combatDetails.combatStats.attackInterval = Math.max(5e8, this.combatDetails.combatStats.attackInterval);
+        this.combatDetails.totalAttackSpeed = baseAttackInterval / this.combatDetails.combatStats.attackInterval - 1;
 
         let baseArmor = 0.2 * this.combatDetails.defenseLevel + this.combatDetails.combatStats.armor;
         this.combatDetails.totalArmor = baseArmor;
@@ -2856,6 +2857,7 @@ class CombatUnit {
     }
 
     generatePermanentBuffs() {
+        this.permanentBuffs = {};
         for (let i = 0; i < this.houseRooms.length; i++) {
             this.houseRooms[i].buffs.forEach(buff => {
                 this.addPermanentBuff(buff);
@@ -4810,7 +4812,7 @@ class Player extends _combatUnit__WEBPACK_IMPORTED_MODULE_1__["default"] {
         player.food = dto.food.map((food) => (food ? _consumable__WEBPACK_IMPORTED_MODULE_2__["default"].createFromDTO(food) : null));
         player.drinks = dto.drinks.map((drink) => (drink ? _consumable__WEBPACK_IMPORTED_MODULE_2__["default"].createFromDTO(drink) : null));
         player.abilities = dto.abilities.map((ability) => (ability ? _ability__WEBPACK_IMPORTED_MODULE_0__["default"].createFromDTO(ability) : null));
-        Object.entries(dto.houseRooms).forEach(houseRoom => {
+        Object.entries(dto.houseRooms ?? {}).forEach(houseRoom => {
             if (houseRoom[1] > 0) {
                 player.houseRooms.push(new _houseRoom__WEBPACK_IMPORTED_MODULE_4__["default"](houseRoom[0], houseRoom[1]))
             }
@@ -4828,7 +4830,7 @@ class Player extends _combatUnit__WEBPACK_IMPORTED_MODULE_1__["default"] {
             }
         });
 
-        player.achievements = new _achievement__WEBPACK_IMPORTED_MODULE_7__["default"](dto.achievements);
+        player.achievements = new _achievement__WEBPACK_IMPORTED_MODULE_7__["default"](dto.achievements ?? {});
 
         player.debuffOnLevelGap = dto.debuffOnLevelGap;
 

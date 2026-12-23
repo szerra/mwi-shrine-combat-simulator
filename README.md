@@ -26,6 +26,14 @@
 
 如果角色、隊友配裝或神龕剛更新，請重新整理遊戲並重新開啟有變更的隊友資料頁，再回模擬器匯入。
 
+## 比較模擬紀錄
+
+每次完成模擬會新增一筆紀錄。按右上角「模擬紀錄比較」，從 A、B 各選一場與一名隊員。預設比較最近兩次，勾選「固定基準」後，下一次模擬只會更新 B。批次跑圖可在同一筆紀錄中切換區域與難度。
+
+- 表格顯示 B 減 A 的差異。基準值為零或負數時只顯示差額。每小時期望淨利依完成時的價格估算，無市場報價時使用商店售價。地下城和迷宮另列通關或挑戰表現。
+- 角色面板與紀錄的 HP、MP 上限包括裝備、符石、房屋、成就與戰鬥神龕。區域、迷宮和戰鬥中的臨時效果在實際模擬時套用。
+- 紀錄只存在目前分頁的記憶體中。重新整理、關閉分頁或點「清空紀錄」就會清除。已儲存的裝備方案和橋接器的匯入資料不受影響。
+
 ## 2026 年 12 月 23 日測試服資料
 
 以 [12 月 21 日完整資料](https://github.com/wow121/mwi-fastsim/blob/2fdcc95b4bc2dfe6944dc5c965958b7b1344797b/web/public/data/gamedata-test.json) 為基準，採用 [12 月 22 日戰鬥資料](https://github.com/c12597259/MWICombatSimulatorTest/blob/c945e842f5df4c1cb935452a259933bcaf6231d2/src/combatsimulator/testdata/testServerCombatData.json) 及[腰帶與戰鬥符石資料](https://github.com/c12597259/MWICombatSimulatorTest/blob/c945e842f5df4c1cb935452a259933bcaf6231d2/src/combatsimulator/testdata/talismans.json)，並用[另一份同日資料](https://github.com/Metzlii/metz-combat-simulator/blob/116c4d1e837be8a402a4f195eba75132ab156ec0/server/zoneTestServerData.mjs)核對掉落與通關獎勵。

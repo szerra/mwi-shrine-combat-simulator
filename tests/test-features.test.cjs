@@ -17,7 +17,7 @@ const native = {
 };
 const equipment = { "/equipment_types/belt": { hrid: "/items/orions_belt", enhancementLevel: 0 } };
 const labyrinthUpgrades = { "/buff_uniques/labyrinth_upgrade_cast_speed": 2 };
-let worker, Player, monsters, result, workerModule, uiModule;
+let worker, Player, monsters, result, workerModule, uiModule, getPermanentCombatDetails;
 
 before(async () => {
     worker = vm.createContext({
@@ -40,7 +40,15 @@ before(async () => {
     }]);
     const ui = fs.readFileSync(path.join(root, "bundle.js"), "utf8");
     // Include Webpack's module helpers, stop before it initializes the browser app.
-    uiModule = vm.runInNewContext(ui.slice(0, ui.indexOf("/* webpack/runtime/publicPath */")) + "return __webpack_require__;})()");
+    uiModule = vm.runInNewContext(ui.slice(0, ui.indexOf("/* webpack/runtime/publicPath */")) + "return __webpack_require__;})()", { structuredClone });
+    getPermanentCombatDetails = vm.runInNewContext(
+        ui.slice(ui.indexOf("const GUILD_COMBAT_BUFF_DETAILS ="), ui.indexOf("function combatLevels(")) +
+        ui.slice(ui.indexOf("function getPermanentCombatDetails("), ui.indexOf("function updateCombatStatsUI(")) +
+        "getPermanentCombatDetails", {
+            _combatsimulator_player_js__WEBPACK_IMPORTED_MODULE_1__: uiModule("./src/combatsimulator/player.js"),
+            _combatsimulator_data_guildBuffDetailMap_json__WEBPACK_IMPORTED_MODULE_6__: uiModule("./src/combatsimulator/data/guildBuffDetailMap.json"),
+        }
+    );
 });
 
 function makePlayer(properties = {}) {
@@ -126,6 +134,88 @@ test("legacy and native profiles apply all five shrines once, with explicit nati
     close(old.getBuffBoost("/buff_types/max_hitpoints").ratioBoost, 0.03);
     close(old.getBuffBoost("/buff_types/max_manapoints").ratioBoost, 0.03);
     close(old.getBuffBoost("/buff_types/wisdom").flatBoost, 0.07);
+});
+
+test("the panel and worker round HP and MP only after room, equipment and shrine bonuses", () => {
+    const source = {
+        ...base, staminaLevel: 100, intelligenceLevel: 100,
+        equipment: { "/equipment_types/pouch": { hrid: "/items/guzzling_pouch", enhancementLevel: 10 } },
+        houseRooms: { "/house_rooms/dining_room": 3, "/house_rooms/library": 6 },
+        guildBuffs: { "/guild_buffs/spirit_combat": 4 },
+    };
+    const original = structuredClone(source);
+    // Pouch adds 322.5 to each pool, then spirit multiplies both by 1.04.
+    for (const details of [getPermanentCombatDetails(source), makePlayer(source).combatDetails]) {
+        assert.equal(details.maxHitpoints, 1511);
+        assert.equal(details.maxManapoints, 1542);
+        close(details.combatStats.hpRegenPer10, 0.0109);
+        close(details.combatStats.mpRegenPer10, 0.0118);
+    }
+    assert.deepEqual(source, original);
+    source.combatDetails = getPermanentCombatDetails(source);
+    assert.deepEqual(getPermanentCombatDetails(source), source.combatDetails);
+    source.houseRooms = {};
+    // Rounding the equipment contribution before spirit would give 1480.
+    assert.equal(getPermanentCombatDetails(source).maxHitpoints, 1479);
+    assert.equal(makePlayer(source).combatDetails.maxManapoints, 1479);
+    source.guildBuffs = {};
+    for (const details of [getPermanentCombatDetails(source), makePlayer(source).combatDetails]) {
+        assert.equal(details.maxHitpoints, 1423);
+        assert.equal(details.maxManapoints, 1423);
+    }
+});
+
+test("permanent panel stats match a fresh worker and exclude encounter and labyrinth buffs", () => {
+    const achievements = Object.fromEntries(Object.values(uiModule("./src/combatsimulator/data/achievementDetailMap.json"))
+        .filter(a => a.tierHrid === "/achievement_tiers/elite").map(a => [a.hrid, true]));
+    const source = {
+        ...base, equipment, achievements, guildCombatBuffLevels: legacy,
+        houseRooms: { "/house_rooms/dojo": 2, "/house_rooms/armory": 3 },
+        slottedTalismans: [talisman(1, "max_hitpoints", 6)],
+    };
+    const incidental = { typeHrid: "/buff_types/damage", flatBoost: 0, ratioBoost: 0.2 };
+    const details = getPermanentCombatDetails({ ...source, labyrinthUpgrades, zoneBuffs: [incidental], extraBuffs: [incidental] });
+    const combatant = makePlayer(source);
+    assert.deepEqual(structuredClone(details), structuredClone(combatant.combatDetails));
+    combatant.generatePermanentBuffs();
+    combatant.reset();
+    assert.deepEqual(structuredClone(details), structuredClone(combatant.combatDetails));
+    assert.equal(details.stabAccuracyRating, 172);
+    assert.equal(details.defenseLevel, 163);
+    close(details.totalArmor, 32.6);
+    close(details.stabMaxDamage, 170 * (1 + 0.027 + 0.02));
+    close(details.totalAttackSpeed, (1 + 162 / 2000) * (1 + 0.01 + 0.028) - 1);
+    close(details.combatStats.castSpeed, 162 / 2000 + 0.01 + 0.028);
+    close(details.combatStats.combatExperience, 0.0025 + 0.07);
+    close(details.combatStats.combatRareFind, 0.01 + 0.075);
+    delete achievements[Object.keys(achievements)[0]];
+    close(getPermanentCombatDetails(source).stabMaxDamage, 170 * 1.027);
+    close(getPermanentCombatDetails({ ...source, guildBuffs: {} }).stabMaxDamage, 170);
+});
+
+test("importing another tab resets missing rooms and achievements without editing the saved build", () => {
+    const ui = fs.readFileSync(path.join(root, "bundle.js"), "utf8");
+    const player = {};
+    const room = { dataset: { houseHrid: "/house_rooms/dining_room" } };
+    const check = { dataset: { achievementHrid: "/achievements/example" } };
+    const apply = vm.runInNewContext(
+        ui.slice(ui.indexOf("function applyProfileBuffsToState("), ui.indexOf("function refreshAchievementStatics(")) +
+        "applyProfileBuffsToState", {
+            player, document: { querySelectorAll: selector => selector === "[data-house-hrid]" ? [room] : [check] },
+            refreshAchievementStatics() {}, applyLabyrinthUpgradesToState() {}, applyGuildBuffsToState() {}, normalizeGuildBuffs() {},
+        }
+    );
+    const first = { houseRooms: { "/house_rooms/dining_room": 3 }, achievements: { "/achievements/example": true } };
+    apply(first);
+    assert.equal(room.value, 3);
+    assert.equal(check.checked, true);
+    apply({ houseRooms: {}, achievements: {} });
+    assert.equal(room.value, "");
+    assert.equal(check.checked, false);
+    assert.equal(player.houseRooms[room.dataset.houseHrid], 0);
+    assert.equal(player.achievements[check.dataset.achievementHrid], false);
+    assert.equal(first.houseRooms[room.dataset.houseHrid], 3);
+    assert.equal(first.achievements[check.dataset.achievementHrid], true);
 });
 
 test("the same fight keeps each party member's own shrine levels", async () => {

@@ -1,8 +1,5 @@
 const { before, test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const vm = require("node:vm");
-const path = require("node:path");
 let captureRun, summarizeArea, change;
 const hour = 3.6e12;
 const fixture = () => ({
@@ -71,15 +68,19 @@ test("DPS, XP, deaths, encounters and net profit use the appropriate per-player 
     assert.ok(!("attacks" in area));
 });
 
-test("dungeons and labyrinths report clears, wipes, and attempts without pricing unsold rewards", () => {
+test("dungeons include late wipes, keys and chest profits while labyrinths only show battle stats", () => {
     const dungeon = { ...battle, isDungeon: true, dungeonsCompleted: 4, dungeonsFailed: 1,
         maxWaveReached: 50, lastDungeonFinishTime: hour };
-    const first = summarizeArea(dungeon, players);
-    assert.equal(first.shared.clears, 4);
-    assert.equal(first.shared.clearMinutes, 15);
+    const first = summarizeArea(dungeon, players, () => ({ noRngTotal: 9000, expenses: 7000 }));
+    assert.equal(first.shared.clears, 2);
+    assert.equal(first.shared.clearMinutes, 30);
     assert.equal(first.shared.wipes, 0.5);
     assert.equal(first.shared.wave, 50);
-    assert.equal(first.byPlayer.player3.profit, undefined);
+    assert.equal(first.byPlayer.player3.profit, 1000);
+    assert.equal(first.byPlayer.player3.cost, 3500);
+    const missing = summarizeArea(dungeon, players, () => ({ noRngTotal: 9000, expenses: null }));
+    assert.equal(missing.byPlayer.player3.profit, null);
+    assert.equal(missing.byPlayer.player3.cost, null);
     assert.equal(summarizeArea({ ...dungeon, dungeonsCompleted: 0 }, players).shared.clearMinutes, null);
     const maze = { ...battle, isLabyrinth: true, labyrinthName: "/monsters/dryad", roomLevel: 60,
         labyAttemptCount: 120 };
@@ -98,20 +99,20 @@ test("comparison keeps signed differences and hides invalid percentage changes",
     assert.equal(change(null, 0), null);
 });
 
-test("expected profit never rerolls drops or rewrites the run when browsing history", () => {
-    const ui = fs.readFileSync(path.join(__dirname, "..", "bundle.js"), "utf8");
-    const calc = vm.runInNewContext(ui.slice(ui.indexOf("function fidDropAmount("),
-        ui.indexOf("function getDropProfit(")) + "expectedEconomy", {
-        Math: { min: Math.min, random: () => assert.fail("Unexpected random drop roll") },
-        document: { getElementById: id => ({ value: id === "selectPrices_drops" ? "bid" : "ask" }) },
-        window: { prices: { reward: { bid: 70 }, coffee: { ask: 25 } } },
-        _combatsimulator_data_itemDetailMap_json__WEBPACK_IMPORTED_MODULE_3__: {},
-        _combatsimulator_data_combatMonsterDetailMap_json__WEBPACK_IMPORTED_MODULE_18__: {
-            "/monsters/abyssal_imp": { dropTable: [{ itemHrid: "reward", dropRate: 0.4, minCount: 1, maxCount: 1 }] },
-        },
-    });
+test("expected profit never rerolls drops or rewrites the run when browsing history", async t => {
+    const { createEconomy } = await import("../js/simulation-economy.js");
+    const calculate = createEconomy({ items: {}, monsters: {
+        "/monsters/abyssal_imp": { dropTable: [{ itemHrid: "reward", dropRate: 0.4, minCount: 1, maxCount: 1 }] },
+    } });
+    t.mock.method(Math, "random", () => assert.fail("Unexpected random drop roll"));
+    const prices = { reward: { bid: 70 }, coffee: { ask: 25 } };
     const input = Object.freeze({ ...battle, difficultyTier: 0, numberOfPlayers: 2,
         dropRateMultiplier: { player3: 1 }, rareFindMultiplier: { player3: 1 }, combatDropQuantity: { player3: 0 },
         debuffOnLevelGap: { player3: 0 }, consumablesUsed: { player3: { coffee: 4 } } });
-    assert.deepEqual(structuredClone(calc(input, "player3")), { noRngTotal: 1680, expenses: 100 });
+    const calc = (result, id) => calculate(result, id, { prices });
+    const first = summarizeArea(input, players, calc);
+    assert.equal(first.byPlayer.player3.profit, (24 * 67 - 100) / 2);
+    prices.reward.bid = 125;
+    assert.equal(summarizeArea(input, players, calc).byPlayer.player3.profit, (24 * 120 - 100) / 2);
+    assert.equal(first.byPlayer.player3.profit, 754);
 });

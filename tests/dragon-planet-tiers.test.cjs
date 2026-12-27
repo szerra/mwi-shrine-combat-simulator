@@ -47,11 +47,8 @@ before(async () => {
         Monster = requireModule("./src/combatsimulator/monster.js").default;
         monsters = requireModule("./src/combatsimulator/data/combatMonsterDetailMap.json");
     }]);
-    const frontend = read("bundle.js");
-    const dropFunctions = frontend.slice(frontend.indexOf("function fidDropAmount("), frontend.indexOf("function getDropProfit("));
-    calculateDrops = vm.runInNewContext(dropFunctions + "\ncalcDropMaps", {
-        _combatsimulator_data_combatMonsterDetailMap_json__WEBPACK_IMPORTED_MODULE_18__: monsters,
-    });
+    const { calcDropMaps } = await import("../js/simulation-economy.js");
+    calculateDrops = (result, player) => calcDropMaps(result, player, monsters);
 });
 
 function close(actual, expected) {
@@ -63,7 +60,7 @@ function expectedLoot(zone, monster, tier) {
         zoneName: "/actions/combat/" + zone, deaths: { [monster]: 1 }, difficultyTier: tier,
         numberOfPlayers: 1, dropRateMultiplier: [1], rareFindMultiplier: [1],
         combatDropQuantity: [0], debuffOnLevelGap: [0],
-    }, 0).noRngTotalDropMap;
+    }, 0).expected;
 }
 
 for (const [name, expected] of Object.entries(dragons)) {
@@ -128,21 +125,20 @@ test("runes from older bosses respect tier thresholds and never become negative"
     }
 });
 
-test("unlisted test runes use vendor value until a market quote or custom price exists", () => {
-    const frontend = read("bundle.js");
+test("rune pricing honors buy orders, taxes, the shop floor and net overrides", async () => {
+    const { quoteItem } = await import("../js/market-economy.js");
     const name = "/items/chaos_rune";
     const prices = {};
-    const price = vm.runInNewContext(frontend.slice(frontend.indexOf("function dropPrice("),
-        frontend.indexOf("function getDropProfit(")) + "\ndropPrice", {
-        document: { getElementById: () => ({ value: "bid" }) }, window: { prices },
-        _combatsimulator_data_itemDetailMap_json__WEBPACK_IMPORTED_MODULE_3__: { [name]: { sellPrice: 400000 } },
-    });
-    assert.equal(price(name), 400000);
-    assert.equal(price("unknown"), 0);
+    const items = { [name]: { sellPrice: 400000 } };
+    const price = () => quoteItem(name, "bid", "drop", prices, items, {}).price;
+    assert.equal(price(), 400000);
     prices[name] = { bid: -1, ask: 800000 };
-    assert.equal(price(name), 800000);
+    assert.equal(price(), 400000);
+    assert.equal(quoteItem(name, "ask", "drop", prices, items, {}).price, 768000);
     prices[name].bid = "700000";
-    assert.equal(price(name), 700000);
+    assert.equal(price(), 672000);
+    prices[name].manualDrop = 700000;
+    assert.equal(price(), 700000);
 });
 
 test("the Test build applies updated stamina, XP and ordinary loot multipliers to existing zones", () => {

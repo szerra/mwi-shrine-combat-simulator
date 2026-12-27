@@ -1066,7 +1066,7 @@ class CombatSimulator extends EventTarget {
 
             if (target.combatDetails.currentHitpoints == 0) {
                 this.eventQueue.clearEventsForUnit(target);
-                this.simResult.addDeath(target);
+                this.simResult.addDeath(target, this.players);
                 if (!target.isPlayer) {
                     this.simResult.updateTimeSpentAlive(target.hrid, false, this.simulationTime);
                 }
@@ -1078,7 +1078,7 @@ class CombatSimulator extends EventTarget {
                 (attackResult.thornDamageDone != 0 || attackResult.retaliationDamageDone != 0)
             ) {
                 this.eventQueue.clearEventsForUnit(source);
-                this.simResult.addDeath(source);
+                this.simResult.addDeath(source, this.players);
                 if (!source.isPlayer) {
                     this.simResult.updateTimeSpentAlive(source.hrid, false, this.simulationTime);
                 }
@@ -1371,7 +1371,7 @@ class CombatSimulator extends EventTarget {
 
         if (event.target.combatDetails.currentHitpoints == 0) {
             this.eventQueue.clearEventsForUnit(event.target);
-            this.simResult.addDeath(event.target);
+            this.simResult.addDeath(event.target, this.players);
             if (!event.target.isPlayer) {
                 this.simResult.updateTimeSpentAlive(event.target.hrid, false, this.simulationTime);
             }
@@ -1764,7 +1764,7 @@ class CombatSimulator extends EventTarget {
         // Could die from reflect damage
         if (source.combatDetails.currentHitpoints == 0) {
             this.eventQueue.clearEventsForUnit(source);
-            this.simResult.addDeath(source);
+            this.simResult.addDeath(source, this.players);
             if (!source.isPlayer) {
                 this.simResult.updateTimeSpentAlive(source.hrid, false, this.simulationTime);
             }
@@ -1897,7 +1897,7 @@ class CombatSimulator extends EventTarget {
 
                 if (tempTarget.combatDetails.currentHitpoints == 0) {
                     this.eventQueue.clearEventsForUnit(tempTarget);
-                    this.simResult.addDeath(tempTarget);
+                    this.simResult.addDeath(tempTarget, this.players);
                     if (!tempTarget.isPlayer) {
                         this.simResult.updateTimeSpentAlive(tempTarget.hrid, false, this.simulationTime);
                     }
@@ -1909,7 +1909,7 @@ class CombatSimulator extends EventTarget {
                     (attackResult.thornDamageDone != 0 || attackResult.retaliationDamageDone != 0)
                 ) {
                     this.eventQueue.clearEventsForUnit(tempSource);
-                    this.simResult.addDeath(tempSource);
+                    this.simResult.addDeath(tempSource, this.players);
                     if (!tempSource.isPlayer) {
                         this.simResult.updateTimeSpentAlive(tempSource.hrid, false, this.simulationTime);
                     }
@@ -2137,7 +2137,7 @@ class CombatSimulator extends EventTarget {
 
                 if (target.combatDetails.currentHitpoints == 0) {
                     this.eventQueue.clearEventsForUnit(target);
-                    this.simResult.addDeath(target);
+                    this.simResult.addDeath(target, this.players);
                     if (!target.isPlayer) {
                         this.simResult.updateTimeSpentAlive(target.hrid, false, this.simulationTime);
                     }
@@ -4977,6 +4977,7 @@ __webpack_require__.r(__webpack_exports__);
 class SimResult {
     constructor(zone, labyrinth, numberOfPlayers) {
         this.deaths = {};
+        if (zone && !zone.isDungeon && !labyrinth) this.lootBuckets = {};
         this.experienceGained = {};
         this.encounters = 0;
         this.attacks = {};
@@ -5034,12 +5035,35 @@ class SimResult {
         });
     }
     
-    addDeath(unit) {
+    lootModifiers(unit) {
+        const stats = unit.combatDetails.combatStats;
+        return {
+            rate: 1 + (stats.combatDropRate ?? 0),
+            rare: 1 + (stats.combatRareFind ?? 0),
+            quantity: stats.combatDropQuantity ?? 0,
+            gap: unit.debuffOnLevelGap ?? 0,
+        };
+    }
+
+    addDeath(unit, players) {
         if (!this.deaths[unit.hrid]) {
             this.deaths[unit.hrid] = 0;
         }
 
         this.deaths[unit.hrid] += 1;
+        if (unit.isPlayer || !this.lootBuckets) return;
+
+        // Coffee can expire or be used between kills. Keep only distinct party
+        // modifiers per monster so we can apply the drop-rate cap at kill time.
+        const buckets = this.lootBuckets[unit.hrid] ??= [];
+        const byPlayer = {};
+        for (const player of players) byPlayer[player.hrid] = this.lootModifiers(player);
+        const match = buckets.find(bucket => players.every(({ hrid }) => {
+            const a = bucket.byPlayer[hrid], b = byPlayer[hrid];
+            return a.rate === b.rate && a.rare === b.rare && a.quantity === b.quantity && a.gap === b.gap;
+        }));
+        if (match) match.count++;
+        else buckets.push({ count: 1, byPlayer });
     }
 
     updateTimeSpentAlive(name, alive, time) {
@@ -5190,25 +5214,11 @@ class SimResult {
     }
 
     setDropRateMultipliers(unit) {
-        if (!this.dropRateMultiplier[unit.hrid]) {
-            this.dropRateMultiplier[unit.hrid] = {};
-        }
-        this.dropRateMultiplier[unit.hrid] = 1 + unit.combatDetails.combatStats.combatDropRate;
-
-        if (!this.rareFindMultiplier[unit.hrid]) {
-            this.rareFindMultiplier[unit.hrid] = {};
-        }
-        this.rareFindMultiplier[unit.hrid] = 1 + unit.combatDetails.combatStats.combatRareFind;
-
-        if (!this.combatDropQuantity[unit.hrid]) {
-            this.combatDropQuantity[unit.hrid] = {};
-        }
-        this.combatDropQuantity[unit.hrid] = unit.combatDetails.combatStats.combatDropQuantity;
-
-        if (!this.debuffOnLevelGap[unit.hrid]) {
-            this.debuffOnLevelGap[unit.hrid] = {};
-        }
-        this.debuffOnLevelGap[unit.hrid] = unit.debuffOnLevelGap;
+        const { rate, rare, quantity, gap } = this.lootModifiers(unit);
+        this.dropRateMultiplier[unit.hrid] = rate;
+        this.rareFindMultiplier[unit.hrid] = rare;
+        this.combatDropQuantity[unit.hrid] = quantity;
+        this.debuffOnLevelGap[unit.hrid] = gap;
     }
 
     setManaUsed(unit) {

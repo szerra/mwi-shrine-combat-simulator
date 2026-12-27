@@ -1913,7 +1913,7 @@ class Trigger {
   \************************/
 /***/ ((module) => {
 
-module.exports = {"2026年12月24日":["地下城團滅紀錄會分別標出荊棘與反傷的暴擊，並依命中順序列出每次扣血前後的 HP。格擋技能後反擊所受到的荊棘與反傷也會列入。","已核對測試服更新日誌中的裝備、怪物首次施法、難度倍率、迷宮寶箱怪、盾擊和挑釁。這次修正紀錄顯示，戰鬥傷害公式維持不變。"],"2026年12月23日":["角色面板現在會計入房屋、成就和戰鬥神龕。面板與模擬的最大 HP、MP 都在所有加成套用後四捨五入。","按右上角「模擬紀錄比較」可比較兩次模擬的設定與結果。勾選「固定基準」可持續對照同一筆紀錄。紀錄只留在本分頁，重新整理或關閉後清空。","金牛關刀 +0 斬擊傷害從 192% 調到 200%，精煉版從 207.36% 調到 216%，同步調整強化成長。終結在目標 HP 低於 50% 時生效。","君王之劍格擋時，為存活隊員中 HP 比例最低者回復最多 100 HP。盾擊被格擋後不再沿用上次傷害加防。","對最後一個敵人普攻時，混沌連枷的暴亂增加 5% 傷害，裂空之弩的穿刺增加 10% 護甲穿透。單一敵人也適用。","獵戶腰帶 ★ 的總等級需求更新為 1600。新增探險家裝備及 7 項成就，未裝入腰帶的符石不提供加成。","星座神殿第 16 到 30 波的隨機敵人上限調至 5 隻。更新 13 種怪物的符文掉落和五座地下城的純淨符文獎勵。"],"2026年12月16日":["同步測試服星座神殿、怪物技能、巨龍掉落、腰帶及終結效果。","相容新版及舊版符石資料，舊腰帶依原本的槽數對應新版腰帶。"],"2026年12月14日":["星座神殿补丁更新"],"2026年12月9日":["同步 shykai Test 版的戰鬥與掉落計算，新增腰帶、符石、迷宮升級、首領觸發條件和分人增益。","保留隊員各自的神龕比較與還原功能，支援新舊匯入格式。"],"2026年12月8日":["新增測試服巨龍星球、冰火龍、常青龍、天空龍，四個區域均支援 T0～T5 與批次模擬。","加入遠古巨龍的首領場、可打斷的龍息蓄力，以及龍鱗咖啡的抗性效果。"],"2026年12月7日":["相关战斗逻辑优化"],"2026年12月6日":["巨龙星球补丁更新"],"2026年12月5日":["巨龙星球补丁"],"2026年11月21日":["新增战斗特殊词缀稳定，用于自动攻击伤害计算","新增多个生活特殊词缀 （Abundance、Prosperity、Invigoration、Conservation、Epiphany）","调整部分符石词缀的数值"],"2026年11月19日":["支持腰带和符石系统","支持5个特殊符石词缀","支持boss状态触发器"],"2026年9月30日":["支持迷宫升级","支持神龛增益"],"2026年5月5日":["更新装备数据和本地化名称"],"2026年4月7日":["增加字段显示迷宫尝试次数和迷宫成功率"],"2026年3月5日":["优化狂怒相关的模拟性能"],"2026年3月3日":["支持迷宫封印对应的个人增益"],"2026年2月24日":["更新迷宫补丁的数据","新增支持迷宫单体/批量模拟"],"2026年2月1日":["修正战斗等级计算的精度","修正地下城完成或失败后重新进入战斗的时间间隔 by wangchyan","修正诅咒和削弱的持续时间 by wangchyan","修正诅咒和狂怒的触发逻辑 by wangchyan","修正地下城团灭重置机制的部分逻辑 by wangchyan","修复守护光环和速度光环部分增益未正确受对应等级加强的异常 by wangchyan","修复无敌技能未正确影响韧性数值的缺陷 by wangchyan","修复初次进入战斗时未能优先吃喝的异常 by wangchyan","战斗时长相关的统计现在仅计算已完成的战斗，不再包含当前未结束的战斗 by wangchyan"],"2026年1月11日":["修复trigger错误计算已阵亡单位的问题 by wangchyan"],"2025年12月31日":["实验性功能新增HP/MP可视化图表 by wangchyan","修复防御伤害未正确受damge加成的异常 by wangchyan","修复守护光环的治疗加成效果未生效的异常 by wangchyan","修复快速治疗等技能未正确选择最低%生命为目标的错误 by wangchyan"],"2025年12月30日":["地下城增加最短完成时间记录"],"2025年12月24日":["修复技能释放选择的缺陷，之前可能存在异常缺蓝等情况"],"2025年12月18日":["支持成就系统及对应buff效果","地下城怪物的掉落不再生效"],"2025年12月6日":["修复游戏更新后技能在无trigger情况下由[]变为null时造成的异常"],"2025年11月7日":["兼容支持从CN镜像站调用API获取价格"],"2025年10月14日":["修复怪物攻击间隔数值未能适配攻击等级的问题"],"2025年9月17日":["修复暴击光环的trigger缺陷"],"2025年9月9日":["复活时不再错误的清空所有buff","团灭日志增加反伤、荆棘和DOT伤害记录"],"2025年8月21日":["增加单挑战斗批量模拟和对应怪物选项","增加MooPass和社区buff的选项及对应功能","精炼装备数值加强","秘法主教属性削弱","init_client_info_v1.20250819.0.json游戏数据更新"],"2025年8月20日":["修复经验和掉落计算在极端情况下的可能异常"],"2025年8月19日":["合并Test和Temp分支的rework内容","init_client_info_v1.20250818.0.json游戏数据更新"],"2025年8月18日":["修复贯穿技能可能对相同目标造成重复伤害的问题","修复团灭日志在黑夜模式下的显示异常","战斗等级公式更新","钟乳石魔像的荆棘数值调整","init_client_info_v1.20250626.0_0817.json游戏数据更新"],"2025年8月16日":["增加停止模拟按钮 by BKN46","增加技能顺序调整按钮 by BKN46","增加团灭日志 by TruthLight","怪物属性更新","奥术反射更名为报应","init_client_info_v1.20250626.0_0815.json游戏数据更新"],"2025年8月14日":["怪物属性更新","远程和法师装备属性调整","反伤计算上限调整","修复战斗间隔释放技能的异常","修复技能释放判断逻辑的异常","法力值耗尽比例更加准确","调整远程经验的15%和魔法经验的12%映射到攻击经验","init_client_info_v1.20250626.0_0813.json游戏数据更新"],"2025年8月11日":["怪物属性更新","近战和物理技能施法时间更新","盾击和重锤数值调整","双手盾防御经验加成调整","init_client_info_v1.20250626.0_0811.json游戏数据更新"],"2025年8月8日":["实现组队等级差过大时对掉落和经验的惩罚","实现怪物经验随狂暴进度百分比增加","暴击光环数值调整","增加战斗等级数值显示","增加等级差距惩罚数值显示","init_client_info_v1.20250626.0_0807.json游戏数据更新"],"2025年8月7日":["修复组队战斗时一些重复物品掉落数量异常的缺陷 by contr4l","init_client_info_v1.20250626.0_0806.json游戏数据更新"],"2025年8月3日":["怪物狂暴机制及对应trigger生效","精炼装备更新，护符数值调整，守护光环增加闪避率","init_client_info_v1.20250626.0_0802.json游戏数据更新","狂怒层数修正为5层","招架结算机制调整"],"2025年7月31日":["物品数据和怪物属性更新","尖刺外壳和奥术反射重做","强化数值更新","删除异常trigger","狮鹫盾的虚弱重做","君王剑招架对队友生效","狂怒特效最大层数修正为6层","涟漪特效增加10MP恢复","反伤正确显示其命中率","反伤机制调整","同步双手盾属性和反伤荆棘技能数值的调整"],"2025年7月22日":["暴击光环受远程等级加成","光环基础数值和等级加成调整"],"2025年7月17日":["批量模拟支持勾选星球","经验分配比例调整至30%+70%","光环及对应trigger，并按对应技能等级百分比加成","水火自然默认调整为元素光环","init_client_info_v1.20250626.0_0717.json游戏数据更新"],"2025年7月11日":["怪物经验和技能等级公式更新","闪避和抗性计算公式更新","力量更替为近战以及对应的兼容","init_client_info_v1.20250626.0_0711.json游戏数据更新"],"2025年7月10日":["修复贯穿技能由敌人释放时可能多次击中相同目标的缺陷"],"2025年7月9日":["掉落和掉率调整","经验调整","疫病射击和破甲之刺调整","怪物自动恢复移除","疫病射击trigger调整","获取价格使用官方API"],"2025年7月7日":["怪物属性缩放和地图多难度","法师技能调整和装备上'技能伤害'词缀生效","攻击等级和房屋等级对施法速度的影响生效","物品调整","精准重做以攻击等级计算","TEST 远程魔法经验的10%映射到攻击经验！","经验重做和护符装备"]};
+module.exports = {"2026年12月27日":["一般地區與地下城現在顯示每小時期望淨利和整場總額。市場出售按每件扣稅，金幣全額保留。沒有買單或稅後低於商店價時採用商店價。","模擬會自動取得正式服行情。價格明細可修改每件實收或實付，清空可恢復自動報價。補抓行情或切換隊員不會重抽掉落。","掉落改按每次擊殺時的加成計算。依遊戲指南，戰鬥掉落數量限常規掉落。修正組隊等級差懲罰。","地下城按通關數試算一般箱、精煉箱、純淨符文和鑰匙費用。每小時數值包含失敗與未完成戰鬥的時間。"],"2026年12月24日":["地下城團滅紀錄會分別標出荊棘與反傷的暴擊，並依命中順序列出每次扣血前後的 HP。格擋技能後反擊所受到的荊棘與反傷也會列入。","已核對測試服更新日誌中的裝備、怪物首次施法、難度倍率、迷宮寶箱怪、盾擊和挑釁。這次修正紀錄顯示，戰鬥傷害公式維持不變。"],"2026年12月23日":["角色面板現在會計入房屋、成就和戰鬥神龕。面板與模擬的最大 HP、MP 都在所有加成套用後四捨五入。","按右上角「模擬紀錄比較」可比較兩次模擬的設定與結果。勾選「固定基準」可持續對照同一筆紀錄。紀錄只留在本分頁，重新整理或關閉後清空。","金牛關刀 +0 斬擊傷害從 192% 調到 200%，精煉版從 207.36% 調到 216%，同步調整強化成長。終結在目標 HP 低於 50% 時生效。","君王之劍格擋時，為存活隊員中 HP 比例最低者回復最多 100 HP。盾擊被格擋後不再沿用上次傷害加防。","對最後一個敵人普攻時，混沌連枷的暴亂增加 5% 傷害，裂空之弩的穿刺增加 10% 護甲穿透。單一敵人也適用。","獵戶腰帶 ★ 的總等級需求更新為 1600。新增探險家裝備及 7 項成就，未裝入腰帶的符石不提供加成。","星座神殿第 16 到 30 波的隨機敵人上限調至 5 隻。更新 13 種怪物的符文掉落和五座地下城的純淨符文獎勵。"],"2026年12月16日":["同步測試服星座神殿、怪物技能、巨龍掉落、腰帶及終結效果。","相容新版及舊版符石資料，舊腰帶依原本的槽數對應新版腰帶。"],"2026年12月14日":["星座神殿补丁更新"],"2026年12月9日":["同步 shykai Test 版的戰鬥與掉落計算，新增腰帶、符石、迷宮升級、首領觸發條件和分人增益。","保留隊員各自的神龕比較與還原功能，支援新舊匯入格式。"],"2026年12月8日":["新增測試服巨龍星球、冰火龍、常青龍、天空龍，四個區域均支援 T0～T5 與批次模擬。","加入遠古巨龍的首領場、可打斷的龍息蓄力，以及龍鱗咖啡的抗性效果。"],"2026年12月7日":["相关战斗逻辑优化"],"2026年12月6日":["巨龙星球补丁更新"],"2026年12月5日":["巨龙星球补丁"],"2026年11月21日":["新增战斗特殊词缀稳定，用于自动攻击伤害计算","新增多个生活特殊词缀 （Abundance、Prosperity、Invigoration、Conservation、Epiphany）","调整部分符石词缀的数值"],"2026年11月19日":["支持腰带和符石系统","支持5个特殊符石词缀","支持boss状态触发器"],"2026年9月30日":["支持迷宫升级","支持神龛增益"],"2026年5月5日":["更新装备数据和本地化名称"],"2026年4月7日":["增加字段显示迷宫尝试次数和迷宫成功率"],"2026年3月5日":["优化狂怒相关的模拟性能"],"2026年3月3日":["支持迷宫封印对应的个人增益"],"2026年2月24日":["更新迷宫补丁的数据","新增支持迷宫单体/批量模拟"],"2026年2月1日":["修正战斗等级计算的精度","修正地下城完成或失败后重新进入战斗的时间间隔 by wangchyan","修正诅咒和削弱的持续时间 by wangchyan","修正诅咒和狂怒的触发逻辑 by wangchyan","修正地下城团灭重置机制的部分逻辑 by wangchyan","修复守护光环和速度光环部分增益未正确受对应等级加强的异常 by wangchyan","修复无敌技能未正确影响韧性数值的缺陷 by wangchyan","修复初次进入战斗时未能优先吃喝的异常 by wangchyan","战斗时长相关的统计现在仅计算已完成的战斗，不再包含当前未结束的战斗 by wangchyan"],"2026年1月11日":["修复trigger错误计算已阵亡单位的问题 by wangchyan"],"2025年12月31日":["实验性功能新增HP/MP可视化图表 by wangchyan","修复防御伤害未正确受damge加成的异常 by wangchyan","修复守护光环的治疗加成效果未生效的异常 by wangchyan","修复快速治疗等技能未正确选择最低%生命为目标的错误 by wangchyan"],"2025年12月30日":["地下城增加最短完成时间记录"],"2025年12月24日":["修复技能释放选择的缺陷，之前可能存在异常缺蓝等情况"],"2025年12月18日":["支持成就系统及对应buff效果","地下城怪物的掉落不再生效"],"2025年12月6日":["修复游戏更新后技能在无trigger情况下由[]变为null时造成的异常"],"2025年11月7日":["兼容支持从CN镜像站调用API获取价格"],"2025年10月14日":["修复怪物攻击间隔数值未能适配攻击等级的问题"],"2025年9月17日":["修复暴击光环的trigger缺陷"],"2025年9月9日":["复活时不再错误的清空所有buff","团灭日志增加反伤、荆棘和DOT伤害记录"],"2025年8月21日":["增加单挑战斗批量模拟和对应怪物选项","增加MooPass和社区buff的选项及对应功能","精炼装备数值加强","秘法主教属性削弱","init_client_info_v1.20250819.0.json游戏数据更新"],"2025年8月20日":["修复经验和掉落计算在极端情况下的可能异常"],"2025年8月19日":["合并Test和Temp分支的rework内容","init_client_info_v1.20250818.0.json游戏数据更新"],"2025年8月18日":["修复贯穿技能可能对相同目标造成重复伤害的问题","修复团灭日志在黑夜模式下的显示异常","战斗等级公式更新","钟乳石魔像的荆棘数值调整","init_client_info_v1.20250626.0_0817.json游戏数据更新"],"2025年8月16日":["增加停止模拟按钮 by BKN46","增加技能顺序调整按钮 by BKN46","增加团灭日志 by TruthLight","怪物属性更新","奥术反射更名为报应","init_client_info_v1.20250626.0_0815.json游戏数据更新"],"2025年8月14日":["怪物属性更新","远程和法师装备属性调整","反伤计算上限调整","修复战斗间隔释放技能的异常","修复技能释放判断逻辑的异常","法力值耗尽比例更加准确","调整远程经验的15%和魔法经验的12%映射到攻击经验","init_client_info_v1.20250626.0_0813.json游戏数据更新"],"2025年8月11日":["怪物属性更新","近战和物理技能施法时间更新","盾击和重锤数值调整","双手盾防御经验加成调整","init_client_info_v1.20250626.0_0811.json游戏数据更新"],"2025年8月8日":["实现组队等级差过大时对掉落和经验的惩罚","实现怪物经验随狂暴进度百分比增加","暴击光环数值调整","增加战斗等级数值显示","增加等级差距惩罚数值显示","init_client_info_v1.20250626.0_0807.json游戏数据更新"],"2025年8月7日":["修复组队战斗时一些重复物品掉落数量异常的缺陷 by contr4l","init_client_info_v1.20250626.0_0806.json游戏数据更新"],"2025年8月3日":["怪物狂暴机制及对应trigger生效","精炼装备更新，护符数值调整，守护光环增加闪避率","init_client_info_v1.20250626.0_0802.json游戏数据更新","狂怒层数修正为5层","招架结算机制调整"],"2025年7月31日":["物品数据和怪物属性更新","尖刺外壳和奥术反射重做","强化数值更新","删除异常trigger","狮鹫盾的虚弱重做","君王剑招架对队友生效","狂怒特效最大层数修正为6层","涟漪特效增加10MP恢复","反伤正确显示其命中率","反伤机制调整","同步双手盾属性和反伤荆棘技能数值的调整"],"2025年7月22日":["暴击光环受远程等级加成","光环基础数值和等级加成调整"],"2025年7月17日":["批量模拟支持勾选星球","经验分配比例调整至30%+70%","光环及对应trigger，并按对应技能等级百分比加成","水火自然默认调整为元素光环","init_client_info_v1.20250626.0_0717.json游戏数据更新"],"2025年7月11日":["怪物经验和技能等级公式更新","闪避和抗性计算公式更新","力量更替为近战以及对应的兼容","init_client_info_v1.20250626.0_0711.json游戏数据更新"],"2025年7月10日":["修复贯穿技能由敌人释放时可能多次击中相同目标的缺陷"],"2025年7月9日":["掉落和掉率调整","经验调整","疫病射击和破甲之刺调整","怪物自动恢复移除","疫病射击trigger调整","获取价格使用官方API"],"2025年7月7日":["怪物属性缩放和地图多难度","法师技能调整和装备上'技能伤害'词缀生效","攻击等级和房屋等级对施法速度的影响生效","物品调整","精准重做以攻击等级计算","TEST 远程魔法经验的10%映射到攻击经验！","经验重做和护符装备"]};
 
 /***/ }),
 
@@ -2154,7 +2154,7 @@ module.exports = /*#__PURE__*/JSON.parse('{"/talisman_modifiers/ability_damage":
 /******/ 		// This function allow to reference async chunks
 /******/ 		__webpack_require__.u = (chunkId) => {
 /******/ 			// return url for filenames based on template
-/******/ 			return "" + chunkId + ".bundle.js?v=20261224-1";
+/******/ 			return "" + chunkId + ".bundle.js?v=20261227-1";
 /******/ 		};
 /******/ 	})();
 /******/
@@ -2330,11 +2330,17 @@ const blankPlayerData = {
 };
 let playerDataMap = { ...blankPlayerData };
 let importedGuildBuffsByPlayer = {};
-window.revenue = 0;
-window.noRngRevenue = 0;
-window.expenses = 0;
-window.profit = 0;
-window.noRngProfit = 0;
+
+// Only cache the fields needed to reprice the latest batch, not its combat logs.
+let batchResults = null;
+const economyPanel = createEconomyPanel({
+    items: _combatsimulator_data_itemDetailMap_json__WEBPACK_IMPORTED_MODULE_3__,
+    monsters: _combatsimulator_data_combatMonsterDetailMap_json__WEBPACK_IMPORTED_MODULE_18__,
+    actions: _combatsimulator_data_actionDetailMap_json__WEBPACK_IMPORTED_MODULE_17__,
+    loot: _combatsimulator_data_openableLootDropMap_json__WEBPACK_IMPORTED_MODULE_21__,
+}, i18next, () => {
+    if (batchResults) showAllSimulationResults(batchResults);
+});
 
 // #region Worker
 
@@ -2343,7 +2349,7 @@ window.noRngProfit = 0;
 const runHistory = createRunHistory({
     i18n: i18next,
     combatDetails: getPermanentCombatDetails,
-    economy: expectedEconomy,
+    economy: economyPanel.evaluate,
 });
 let pendingRun = null;
 
@@ -2353,14 +2359,22 @@ function finishRun(results) {
     buttonStartSimulation.disabled = false;
     buttonStopSimulation.style.display = "none";
     if (snapshot && results?.length) {
+        snapshot.market = economyPanel.basis();
         runHistory.record(snapshot, results);
     }
 }
 
 function dispatchSimulation(target, request, handler) {
     pendingRun = runHistory.capture(request, "player" + currentPlayerTabId);
-    target.onmessage = handler;
-    target.onerror = () => finishRun();
+    const run = pendingRun;
+    const priced = !request.labyrinth && !request.labyrinths;
+    if (priced) economyPanel.fetchPrices();
+    // Run combat and fetch in parallel. Ignore late results after cancellation.
+    target.onmessage = async event => {
+        if (priced && event.data.type.startsWith("simulation_result")) await economyPanel.settled();
+        if (pendingRun === run) handler(event);
+    };
+    target.onerror = () => { if (pendingRun === run) finishRun(); };
     target.postMessage(request);
 }
 
@@ -2401,7 +2415,11 @@ function onMultiWorkerMessage(event) {
                 showErrorModal(i18next.t("common:history.noAreas"));
                 break;
             }
-            showAllSimulationResults(event.data.simResults);
+            const fields = ["zoneName", "difficultyTier", "isLabyrinth", "labyrinthName", "roomLevel", "encounters",
+                "deaths", "simulatedTime", "experienceGained", "consumablesUsed", "numberOfPlayers", "dropRateMultiplier",
+                "combatDropQuantity", "rareFindMultiplier", "debuffOnLevelGap", "lootBuckets"];
+            batchResults = event.data.simResults.map(r => Object.fromEntries(fields.map(key => [key, r[key]])));
+            showAllSimulationResults(batchResults);
             updateContent();
             document.getElementById('buttonShowAllSimData').style.display = 'block';
             break;
@@ -4366,12 +4384,6 @@ function initDamageDoneTaken() {
 
 function showSimulationResult(simResult) {
     currentSimResults = simResult;
-    let expensesModalTable = document.querySelector("#expensesTable > tbody");
-    expensesModalTable.innerHTML = '<th data-i18n=\"marketplacePanel.item\">Item</th><th data-i18n=\"marketplacePanel.price\">Price</th><th data-i18n=\"common:amount\">Amount</th><th data-i18n=\"common:total\">Total</th>';
-    let revenueModalTable = document.querySelector("#revenueTable > tbody");
-    revenueModalTable.innerHTML = '<th data-i18n=\"marketplacePanel.item\">Item</th><th data-i18n=\"marketplacePanel.price\">Price</th><th data-i18n=\"common:amount\">Amount</th><th data-i18n=\"common:total\">Total</th>';
-    let noRngRevenueModalTable = document.querySelector("#noRngRevenueTable > tbody");
-    noRngRevenueModalTable.innerHTML = '<th data-i18n=\"marketplacePanel.item\">Item</th><th data-i18n=\"marketplacePanel.price\">Price</th><th data-i18n=\"common:amount\">Amount</th><th data-i18n=\"common:total\">Total</th>';
     const activeId = "player" + currentPlayerTabId;
     const playerToDisplay = simResult.dropRateMultiplier[activeId] ? activeId
         : Object.keys(simResult.dropRateMultiplier).find(id => simResult.dropRateMultiplier[id]);
@@ -4390,12 +4402,7 @@ function showSimulationResult(simResult) {
     showDamageDone(simResult, playerToDisplay);
     showDamageTaken(simResult, playerToDisplay);
     renderWipeEvents(simResult);
-    window.profit = window.revenue - window.expenses;
-    document.getElementById('profitSpan').innerText = window.profit.toLocaleString();
-    document.getElementById('profitPreview').innerText = window.profit.toLocaleString();
-    window.noRngProfit = window.noRngRevenue - window.expenses;
-    document.getElementById('noRngProfitSpan').innerText = window.noRngProfit.toLocaleString();
-    document.getElementById('noRngProfitPreview').innerText = window.noRngProfit.toLocaleString();
+    economyPanel.show(simResult, playerToDisplay);
 
     // 显示战斗图表
     if (document.getElementById('hpMpVisualizationToggle').checked) {
@@ -4406,6 +4413,7 @@ function showSimulationResult(simResult) {
 function showAllSimulationResults(simResults) {
     let displaySimResults = manipulateSimResultsDataForDisplay(simResults);
     updateAllSimsModal(displaySimResults);
+    if (currentSortColumn != null) sortTable("allZonesData", currentSortColumn, currentSortDirection);
 
     let isLabyrinth = simResults?.[0].isLabyrinth ?? false;
     if (isLabyrinth) {
@@ -4779,8 +4787,7 @@ function initHpMpVisualization() {
 function manipulateSimResultsDataForDisplay(simResults) {
     let displaySimResults = [];
     for (let i = 0; i < simResults.length; i++) {
-        for (let j = 0; j < selectedPlayers.length; j++) {
-            let playerToDisplay = "player" + selectedPlayers[j].toString();
+        for (const playerToDisplay of Object.keys(simResults[i].dropRateMultiplier)) {
             let simResult = simResults[i];
             let hoursSimulated = simResult.simulatedTime / ONE_HOUR;
             let zoneName = simResult.zoneName;
@@ -4811,10 +4818,9 @@ function manipulateSimResultsDataForDisplay(simResults) {
                 }
                 experiencePerHour[skill] = experiencePerHourValue;
             });
-            getDropProfit(simResult, playerToDisplay);
-            let noRngRevenue = simResult["noRngRevenue"];
-            let noRngProfit = simResult["noRngProfit"];
-            let expenses = simResult["expenses"];
+            const totals = economyPanel.evaluate(simResult, playerToDisplay);
+            const money = n => Number.isFinite(n)
+                ? n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—";
 
             let displaySimRow = {
                 "ZoneName": zoneName, "DifficultyTier": difficultyTier, "Player": playerToDisplay, "Encounters": encountersPerHour, "Deaths": deathsPerHour,
@@ -4822,147 +4828,15 @@ function manipulateSimResultsDataForDisplay(simResults) {
                 "Intelligence": experiencePerHour["Intelligence"], "Attack": experiencePerHour["Attack"],
                 "Magic": experiencePerHour["Magic"], "Ranged": experiencePerHour["Ranged"],
                 "Melee": experiencePerHour["Melee"], "Defense": experiencePerHour["Defense"],
-                "noRngRevenue": noRngRevenue,
-                "expenses": expenses,
-                "noRngProfit": noRngProfit
+                "noRngRevenue": money(totals?.noRngTotal),
+                "expenses": money(totals?.expenses),
+                "noRngProfit": money(totals?.noRngProfit),
+                "hourlyProfit": money(totals?.hourly)
             };
             displaySimResults.push(displaySimRow);
         }
     }
     return displaySimResults;
-}
-
-function fidDropAmount(dropAmount) {
-  if (Number.isInteger(dropAmount)) return dropAmount;
-
-  const intPart   = Math.floor(dropAmount);
-  const fracPart  = dropAmount - intPart;
-  return Math.random() < fracPart ? intPart + 1 : intPart;
-}
-
-function calcDropMaps(simResult, playerToDisplay, rollDrops = true) {
-    let dropRateMultiplier = simResult.dropRateMultiplier[playerToDisplay];
-    let rareFindMultiplier = simResult.rareFindMultiplier[playerToDisplay];
-    let combatDropQuantity = simResult.combatDropQuantity[playerToDisplay];
-    let debuffOnLevelGap = simResult.debuffOnLevelGap[playerToDisplay];
-
-    let numberOfPlayers = simResult.numberOfPlayers;
-    let monsters = Object.keys(simResult.deaths)
-        .filter(enemy => enemy !== "player1" && enemy !== "player2" && enemy !== "player3" && enemy !== "player4" && enemy !== "player5")
-        .sort();
-
-    const totalDropMap = new Map();
-    const noRngTotalDropMap = new Map();
-    for (const monster of monsters) {
-        const dropMap = new Map();
-        const rareDropMap = new Map();
-        if (_combatsimulator_data_combatMonsterDetailMap_json__WEBPACK_IMPORTED_MODULE_18__[monster].dropTable) {
-            for (const drop of _combatsimulator_data_combatMonsterDetailMap_json__WEBPACK_IMPORTED_MODULE_18__[monster].dropTable) {
-                if (drop.minDifficultyTier > simResult.difficultyTier) {
-                    continue;
-                }
-
-                let multiplier = 1.0 + 0.2 * simResult.difficultyTier;
-                let dropRate = Math.min(1.0, multiplier * (drop.dropRate + (drop.dropRatePerDifficultyTier ?? 0) * simResult.difficultyTier));
-                if (dropRate <= 0) continue;
-
-                dropMap.set(drop.itemHrid, { "dropRate": Math.min(1.0, dropRate * dropRateMultiplier), "number": 0, "dropMin": drop.minCount, "dropMax": drop.maxCount, "noRngDropAmount": 0 });
-            }
-            if (_combatsimulator_data_combatMonsterDetailMap_json__WEBPACK_IMPORTED_MODULE_18__[monster].rareDropTable)
-                for (const drop of _combatsimulator_data_combatMonsterDetailMap_json__WEBPACK_IMPORTED_MODULE_18__[monster].rareDropTable) {
-                    if (drop.minDifficultyTier > simResult.difficultyTier) {
-                        continue;
-                    }
-                    rareDropMap.set(drop.itemHrid, { "dropRate": drop.dropRate * rareFindMultiplier, "number": 0, "dropMin": drop.minCount, "dropMax": drop.maxCount, "noRngDropAmount": 0 });
-                }
-
-            for (let dropObject of dropMap.values()) {
-                dropObject.noRngDropAmount += simResult.deaths[monster] * dropObject.dropRate * ((dropObject.dropMax + dropObject.dropMin) / 2) * (1 + debuffOnLevelGap) * (1 + combatDropQuantity) / numberOfPlayers;
-
-            }
-            for (let dropObject of rareDropMap.values()) {
-                dropObject.noRngDropAmount += simResult.deaths[monster] * dropObject.dropRate * ((dropObject.dropMax + dropObject.dropMin) / 2) * (1 + debuffOnLevelGap) * (1 + combatDropQuantity) / numberOfPlayers;
-            }
-
-            for (let i = 0; rollDrops && i < simResult.deaths[monster]; i++) {
-                for (let dropObject of dropMap.values()) {
-                    let chance = Math.random();
-                    if (chance <= dropObject.dropRate / numberOfPlayers) {
-                        let amount = Math.floor(Math.random() * (dropObject.dropMax - dropObject.dropMin + 1) + dropObject.dropMin) * (1 + debuffOnLevelGap) * (1 + combatDropQuantity);
-                        dropObject.number = dropObject.number + fidDropAmount(amount);
-                    }
-                }
-                for (let dropObject of rareDropMap.values()) {
-                    let chance = Math.random();
-                    if (chance <= dropObject.dropRate / numberOfPlayers) {
-                        let amount = Math.floor(Math.random() * (dropObject.dropMax - dropObject.dropMin + 1) + dropObject.dropMin) * (1 + debuffOnLevelGap) * (1 + combatDropQuantity);
-                        dropObject.number = dropObject.number + fidDropAmount(amount);
-                    }
-                }
-            }
-            for (let [name, dropObject] of dropMap.entries()) {
-                if (totalDropMap.has(name)) {
-                    totalDropMap.set(name, totalDropMap.get(name) + dropObject.number);
-                } else {
-                    totalDropMap.set(name, dropObject.number);
-                }
-                if (noRngTotalDropMap.has(name)) {
-                    noRngTotalDropMap.set(name, noRngTotalDropMap.get(name) + dropObject.noRngDropAmount);
-                } else {
-                    noRngTotalDropMap.set(name, dropObject.noRngDropAmount);
-                }
-            }
-            for (let [name, dropObject] of rareDropMap.entries()) {
-                if (totalDropMap.has(name)) {
-                    totalDropMap.set(name, totalDropMap.get(name) + dropObject.number);
-                } else {
-                    totalDropMap.set(name, dropObject.number);
-                }
-                if (noRngTotalDropMap.has(name)) {
-                    noRngTotalDropMap.set(name, noRngTotalDropMap.get(name) + dropObject.noRngDropAmount);
-                } else {
-                    noRngTotalDropMap.set(name, dropObject.noRngDropAmount);
-                }
-            }
-        }
-    }
-
-    return { totalDropMap, noRngTotalDropMap };
-}
-
-// Test-only drops (including runes) may not appear in the live market feed.
-function dropPrice(name, selectId = "selectPrices_drops") {
-    const item = window.prices?.[name];
-    const side = document.getElementById(selectId).value;
-    const other = side === "bid" ? "ask" : "bid";
-    for (const price of [item?.[side], item?.[other], item?.vendor,
-        _combatsimulator_data_itemDetailMap_json__WEBPACK_IMPORTED_MODULE_3__[name]?.sellPrice]) {
-        if (price != null && Number.isFinite(Number(price)) && Number(price) >= 0) return Number(price);
-    }
-    return 0;
-}
-
-function expectedEconomy(simResult, playerToDisplay) {
-    const { noRngTotalDropMap } = calcDropMaps(simResult, playerToDisplay, false);
-
-    let noRngTotal = 0;
-    for (let [name, dropAmount] of noRngTotalDropMap.entries()) {
-        const price = dropPrice(name);
-        noRngTotal += price * dropAmount;
-    }
-
-    let expenses = 0;
-    for (const [consumable, amount] of Object.entries(simResult.consumablesUsed?.[playerToDisplay] ?? {})) {
-        expenses += dropPrice(consumable, "selectPrices_consumables") * amount;
-    }
-    return { noRngTotal, expenses };
-}
-
-function getDropProfit(simResult, playerToDisplay) {
-    const { noRngTotal, expenses } = expectedEconomy(simResult, playerToDisplay);
-    simResult["noRngRevenue"] = (noRngTotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    simResult["expenses"] = (expenses).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    simResult["noRngProfit"] = (noRngTotal - expenses).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function updateAllSimsModal(data) {
@@ -4977,8 +4851,10 @@ function updateAllSimsModal(data) {
             if (key === 'ZoneName') {
                 if (cell.textContent.startsWith("/action")) {
                     cell.setAttribute("data-i18n", "actionNames." + item[key]);
+                    cell.textContent = i18next.t("actionNames." + item[key]);
                 } else if (cell.textContent.startsWith("/monsters")) {
                     cell.setAttribute("data-i18n", "monsterNames." + item[key]);
+                    cell.textContent = i18next.t("monsterNames." + item[key]);
                 }
 
             }
@@ -5004,6 +4880,9 @@ function sortTable(tableId, columnIndex, direction) {
 
         const valueA = parseFloat(cellA.replace(/,/g, ''));
         const valueB = parseFloat(cellB.replace(/,/g, ''));
+        if (!Number.isFinite(valueA) || !Number.isFinite(valueB)) {
+            return Number.isFinite(valueB) - Number.isFinite(valueA);
+        }
 
         return direction === 'asc' ? valueA - valueB : valueB - valueA;
     });
@@ -5038,7 +4917,7 @@ document.querySelectorAll('#allZonesData th').forEach((header, index) => {
     });
 });
 
-document.getElementById('buttonExportResults').addEventListener('click', function () {
+document.querySelectorAll('.export-results').forEach(button => button.addEventListener('click', function () {
     var table = document.getElementById('allZonesData');
     var csv = [];
     var rows = table.querySelectorAll('tr');
@@ -5063,31 +4942,15 @@ document.getElementById('buttonExportResults').addEventListener('click', functio
     document.body.appendChild(downloadLink);
     downloadLink.click();
     document.body.removeChild(downloadLink);
-});
-
-function dungeonRewards(simResult, drops, hours) {
-    const tier = simResult.difficultyTier;
-    const clearsPerHour = hours > 0 ? simResult.dungeonsCompleted / hours : 0;
-    return drops.filter(drop => (drop.minDifficultyTier ?? 0) <= tier).map(drop => {
-        const base = drop.dropRate + (drop.dropRatePerDifficultyTier ?? 0) * tier;
-        const chance = Math.max(0, Math.min(1, (1 + 0.2 * tier) * base));
-        const hourly = clearsPerHour * chance * (drop.minCount + drop.maxCount) / 2;
-        return { item: drop.itemHrid, chance, hourly };
-    });
-}
+    URL.revokeObjectURL(downloadLink.href);
+}));
 
 function showKills(simResult, playerToDisplay) {
     let resultDiv = document.getElementById("simulationResultKills");
-    let dropsResultDiv = document.getElementById("simulationResultDrops");
-    let noRngDropsResultDiv = document.getElementById("noRngDrops");
     let newChildren = [];
-    let newDropChildren = [];
-    let newNoRngDropChildren = [];
 
     let hoursSimulated = simResult.simulatedTime / ONE_HOUR;
-    if (simResult.isDungeon && simResult.lastDungeonFinishTime > 0) {
-        hoursSimulated = simResult.lastDungeonFinishTime / ONE_HOUR;
-    } else if (simResult.lastEncounterFinishTime > 0) {
+    if (!simResult.isDungeon && simResult.lastEncounterFinishTime > 0) {
         hoursSimulated = simResult.lastEncounterFinishTime / ONE_HOUR;
     }
 
@@ -5156,9 +5019,9 @@ function showKills(simResult, playerToDisplay) {
         const heading = createElement("div", "fw-semibold mt-2");
         heading.setAttribute("data-i18n", "common:simulationResults.dungeonRewards");
         newChildren.push(heading);
-        for (const reward of dungeonRewards(simResult, dungeon.rewardDropTable, hoursSimulated)) {
+        for (const reward of dungeonRewardRates(simResult, playerToDisplay, dungeon)) {
             const row = createRow(["col-md-7", "col-md-5 text-end"], [
-                "", Number((reward.chance * 100).toFixed(2)) + "% / " + reward.hourly.toFixed(2)
+                "", Number((reward.chance * 100).toFixed(2)) + "% / " + (reward.quantity / hoursSimulated).toFixed(2)
             ]);
             row.firstElementChild.setAttribute("data-i18n", "itemNames." + reward.item);
             newChildren.push(row);
@@ -5178,69 +5041,7 @@ function showKills(simResult, playerToDisplay) {
             newChildren.push(monsterRow);
         });
 
-    let { totalDropMap, noRngTotalDropMap } = !simResult.isDungeon ? calcDropMaps(simResult, playerToDisplay) : {totalDropMap:new Map(), noRngTotalDropMap:new Map()};
-
-    let revenueModalTable = document.querySelector("#revenueTable > tbody");
-    let total = 0;
-    for (let [name, dropAmount] of totalDropMap.entries()) {
-        let dropRow = createRow(
-            ["col-md-6", "col-md-6 text-end"],
-            [name, dropAmount.toLocaleString()]
-        );
-        dropRow.firstElementChild.setAttribute("data-i18n", "itemNames." + name);
-        newDropChildren.push(dropRow);
-
-        let tableRow = '<tr class="' + name.replace(/\s+/g, '') + '"><td data-i18n="itemNames.';
-        tableRow += name;
-        tableRow += '"></td><td contenteditable="true">';
-        const price = dropPrice(name);
-        tableRow += price;
-        tableRow += '</td><td>';
-        tableRow += dropAmount;
-        tableRow += '</td><td>';
-        tableRow += price * dropAmount;
-        tableRow += '</td></tr>';
-        revenueModalTable.innerHTML += tableRow;
-        total += price * dropAmount;
-    }
-
-
-
-    let noRngRevenueModalTable = document.querySelector("#noRngRevenueTable > tbody");
-    let noRngTotal = 0;
-    for (let [name, dropAmount] of noRngTotalDropMap.entries()) {
-        let noRngDropRow = createRow(
-            ["col-md-6", "col-md-6 text-end"],
-            [name, dropAmount.toLocaleString()]
-        );
-        noRngDropRow.firstElementChild.setAttribute("data-i18n", "itemNames." + name);
-        newNoRngDropChildren.push(noRngDropRow);
-
-        let tableRow = '<tr class="' + name.replace(/\s+/g, '') + '"><td data-i18n="itemNames.';
-        tableRow += name;
-        tableRow += '"></td><td contenteditable="true">';
-        const price = dropPrice(name);
-        tableRow += price;
-        tableRow += '</td><td>';
-        tableRow += dropAmount;
-        tableRow += '</td><td>';
-        tableRow += price * dropAmount;
-        tableRow += '</td></tr>';
-        noRngRevenueModalTable.innerHTML += tableRow;
-        noRngTotal += price * dropAmount;
-    }
-
-    document.getElementById('revenueSpan').innerText = total.toLocaleString();
-    window.revenue = total;
-    document.getElementById('noRngRevenueSpan').innerText = noRngTotal.toLocaleString();
-    window.noRngRevenue = noRngTotal;
-
-    let resultAccordion = document.getElementById("noRngDropsAccordion");
-    showElement(resultAccordion);
-
     resultDiv.replaceChildren(...newChildren);
-    dropsResultDiv.replaceChildren(...newDropChildren);
-    noRngDropsResultDiv.replaceChildren(...newNoRngDropChildren);
 }
 
 function showDeaths(simResult, playerToDisplay) {
@@ -5311,16 +5112,7 @@ function showConsumablesUsed(simResult, playerToDisplay) {
 
     let hoursSimulated = simResult.simulatedTime / ONE_HOUR;
 
-    if (!simResult.consumablesUsed[playerToDisplay]) {
-        resultDiv.replaceChildren(...newChildren);
-        window.expenses = 0;
-        return;
-    }
-
-    let consumablesUsed = Object.entries(simResult.consumablesUsed[playerToDisplay]).sort((a, b) => b[1] - a[1]);
-
-    let expensesModalTable = document.querySelector("#expensesTable > tbody");
-    let total = 0;
+    const consumablesUsed = Object.entries(simResult.consumablesUsed?.[playerToDisplay] ?? {}).sort((a, b) => b[1] - a[1]);
     for (const [consumable, amount] of consumablesUsed) {
         let consumablesPerHour = (amount / hoursSimulated).toFixed(0);
         let consumableRow = createRow(
@@ -5329,24 +5121,7 @@ function showConsumablesUsed(simResult, playerToDisplay) {
         );
         consumableRow.firstElementChild.setAttribute("data-i18n", "itemNames." + consumable);
         newChildren.push(consumableRow);
-
-        let tableRow = '<tr class="' + consumable + '"><td data-i18n="itemNames.';
-        tableRow += consumable;
-        tableRow += '"></td><td contenteditable="true">';
-        const price = dropPrice(consumable, "selectPrices_consumables");
-        tableRow += price;
-        tableRow += '</td><td>';
-        tableRow += amount;
-        tableRow += '</td><td>';
-        tableRow += price * amount;
-        tableRow += '</td></tr>';
-        expensesModalTable.innerHTML += tableRow;
-        total += price * amount;
     }
-
-    document.getElementById('expensesSpan').innerText = total.toLocaleString();
-    window.expenses = total;
-
     resultDiv.replaceChildren(...newChildren);
 }
 
@@ -5994,17 +5769,7 @@ function startSimulation(selectedPlayers) {
     }
 
     for (let player of playersToSim) {
-        if ((maxPlayerCombatLevel / player.combatLevel) > 1.2) {
-            const maxDebuffOnLevelGap = 0.9;
-            let levelPercent = (maxPlayerCombatLevel / player.combatLevel) - 1.2;
-
-            player.debuffOnLevelGap = -1 * Math.min(maxDebuffOnLevelGap, 3 * levelPercent);
-
-            console.log("player " + player.hrid + " debuff on level gap: " + player.debuffOnLevelGap * 100 + "% for " + (maxPlayerCombatLevel / player.combatLevel));
-        }
-        else {
-            player.debuffOnLevelGap = 0;
-        }
+        player.debuffOnLevelGap = levelPenalty(maxPlayerCombatLevel, player.combatLevel);
     }
 
     let extra = {};
@@ -6252,15 +6017,7 @@ document.getElementById("buttonUploadJSONSimulate").addEventListener("click", (e
                 }
 
                 for (let player of playersToSim) {
-                    if ((maxPlayerCombatLevel / player.combatLevel) > 1.2) {
-                        const maxDebuffOnLevelGap = 0.9;
-                        let levelPercent = Math.floor(((maxPlayerCombatLevel / player.combatLevel) - 1.2) * 100) / 100;
-                        player.debuffOnLevelGap = -1 * Math.min(maxDebuffOnLevelGap, 3 * levelPercent);
-                        console.log("player " + player.hrid + " debuff on level gap: " + player.debuffOnLevelGap * 100 + "% for " + (maxPlayerCombatLevel / player.combatLevel));
-                    }
-                    else {
-                        player.debuffOnLevelGap = 0;
-                    }
+                    player.debuffOnLevelGap = levelPenalty(maxPlayerCombatLevel, player.combatLevel);
                 }
 
                 const simulationTimeLimit = (jsonData.simulationTimeLimit || 24) * ONE_HOUR;
@@ -7301,193 +7058,6 @@ function showErrorModal(error) {
     errorModal.show();
 }
 
-window.prices;
-
-async function fetchPrices() {
-    let response = null;
-    try {
-        response = await fetch('https://www.milkywayidle.com/game_data/marketplace.json'
-            , {
-                mode: 'cors'
-            }
-        );
-        if (!response.ok) {
-            console.log('Error fetching prices');
-        }
-    } catch (error) {
-        console.error(error);
-    }
-
-    if (response == null) {
-        try {
-            response = await fetch('https://www.milkywayidlecn.com/game_data/marketplace.json'
-                , {
-                    mode: 'cors'
-                }
-            );
-            if (!response.ok) {
-                console.log('Error fetching prices');
-            }
-        } catch (error) {
-            console.error(error);
-        }
-    }
-
-    if (!response || !response.ok) {
-        return;
-    }
-
-    try {
-
-        let btn = document.querySelector('#buttonGetPrices');
-        btn.style.backgroundColor = 'green';
-
-        const pricesJson = await response.json();
-
-        const priceTmp = pricesJson['marketData'];
-        window.prices = {};
-        for (const item in _combatsimulator_data_itemDetailMap_json__WEBPACK_IMPORTED_MODULE_3__) {
-            const hrid = _combatsimulator_data_itemDetailMap_json__WEBPACK_IMPORTED_MODULE_3__[item].hrid;
-            if (hrid in priceTmp) {
-                window.prices[hrid] = { "ask": -1, "bid": -1, "vendor": _combatsimulator_data_itemDetailMap_json__WEBPACK_IMPORTED_MODULE_3__[item].sellPrice };
-                if (priceTmp[hrid]['0']) {
-                    window.prices[hrid].ask = priceTmp[hrid]['0'].a;
-                    window.prices[hrid].bid = priceTmp[hrid]['0'].b;
-                }
-            }
-        }
-
-        window.prices["/items/coin"] = { "ask": 1, "bid": 1, "vendor": 1 };
-
-        window.prices["/items/small_treasure_chest"] = {
-            "ask": _combatsimulator_data_openableLootDropMap_json__WEBPACK_IMPORTED_MODULE_21__["/items/small_treasure_chest"].map((item) => {
-                return item.itemHrid in window.prices ? window.prices[item.itemHrid].ask * item.dropRate * (item.maxCount + item.minCount) / 2 : 0;
-            }).reduce((a, b) => a + b, 0),
-            "bid": _combatsimulator_data_openableLootDropMap_json__WEBPACK_IMPORTED_MODULE_21__["/items/small_treasure_chest"].map((item) => {
-                return item.itemHrid in window.prices ? window.prices[item.itemHrid].bid * item.dropRate * (item.maxCount + item.minCount) / 2 : 0;
-            }).reduce((a, b) => a + b, 0),
-            "vendor": _combatsimulator_data_openableLootDropMap_json__WEBPACK_IMPORTED_MODULE_21__["/items/small_treasure_chest"].map((item) => {
-                return item.itemHrid in window.prices ? window.prices[item.itemHrid].vendor : 0;
-            }).reduce((a, b) => a + b, 0),
-        };
-
-        window.prices["/items/medium_treasure_chest"] = {
-            "ask": _combatsimulator_data_openableLootDropMap_json__WEBPACK_IMPORTED_MODULE_21__["/items/medium_treasure_chest"].map((item) => {
-                return item.itemHrid in window.prices ? window.prices[item.itemHrid].ask * item.dropRate * (item.maxCount + item.minCount) / 2 : 0;
-            }).reduce((a, b) => a + b, 0),
-            "bid": _combatsimulator_data_openableLootDropMap_json__WEBPACK_IMPORTED_MODULE_21__["/items/medium_treasure_chest"].map((item) => {
-                return item.itemHrid in window.prices ? window.prices[item.itemHrid].bid * item.dropRate * (item.maxCount + item.minCount) / 2 : 0;
-            }).reduce((a, b) => a + b, 0),
-            "vendor": _combatsimulator_data_openableLootDropMap_json__WEBPACK_IMPORTED_MODULE_21__["/items/medium_treasure_chest"].map((item) => {
-                return item.itemHrid in window.prices ? window.prices[item.itemHrid].vendor : 0;
-            }).reduce((a, b) => a + b, 0),
-        };
-
-        window.prices["/items/large_treasure_chest"] = {
-            "ask": _combatsimulator_data_openableLootDropMap_json__WEBPACK_IMPORTED_MODULE_21__["/items/large_treasure_chest"].map((item) => {
-                return item.itemHrid in window.prices ? window.prices[item.itemHrid].ask * item.dropRate * (item.maxCount + item.minCount) / 2 : 0;
-            }).reduce((a, b) => a + b, 0),
-            "bid": _combatsimulator_data_openableLootDropMap_json__WEBPACK_IMPORTED_MODULE_21__["/items/large_treasure_chest"].map((item) => {
-                return item.itemHrid in window.prices ? window.prices[item.itemHrid].bid * item.dropRate * (item.maxCount + item.minCount) / 2 : 0;
-            }).reduce((a, b) => a + b, 0),
-            "vendor": _combatsimulator_data_openableLootDropMap_json__WEBPACK_IMPORTED_MODULE_21__["/items/large_treasure_chest"].map((item) => {
-                return item.itemHrid in window.prices ? window.prices[item.itemHrid].vendor : 0;
-            }).reduce((a, b) => a + b, 0),
-        };
-
-    } catch (error) {
-        console.error(error);
-    }
-}
-
-document.getElementById("buttonGetPrices").onclick = async () => {
-    await fetchPrices();
-};
-
-document.addEventListener("input", (e) => {
-    let element = e.target;
-    if (element.tagName == "TD" && element.parentNode.parentNode.parentNode.classList.value.includes('profit-table')) {
-        let tableId = element.parentNode.parentNode.parentNode.id;
-        let row = element.parentNode.querySelectorAll('td');
-        let item = row[0].getAttribute('data-i18n').split('.')[1];
-        let newPrice = element.innerText;
-
-        let revenueSetting = document.getElementById('selectPrices_drops').value;
-        let expensesSetting = document.getElementById('selectPrices_consumables').value;
-
-        let expensesDifference = 0;
-        let revenueDifference = 0;
-        let noRngRevenueDifference = 0;
-
-        if (tableId == 'expensesTable') {
-            expensesDifference = updateTable('expensesTable', item, newPrice);
-            if (revenueSetting == expensesSetting) {
-                revenueDifference = updateTable('revenueTable', item, newPrice);
-                noRngRevenueDifference = updateTable('noRngRevenueTable', item, newPrice);
-            }
-            if (window.prices) {
-                if (!window.prices[item]) window.prices[item] = { "ask": -1, "bid": -1, "vendor": _combatsimulator_data_itemDetailMap_json__WEBPACK_IMPORTED_MODULE_3__[item].sellPrice };
-                if (expensesSetting == 'bid') {
-                    window.prices[item]['bid'] = newPrice;
-                } else {
-                    window.prices[item]['ask'] = newPrice;
-                }
-            }
-        } else {
-            revenueDifference = updateTable('revenueTable', item, newPrice);
-            noRngRevenueDifference = updateTable('noRngRevenueTable', item, newPrice);
-            if (revenueSetting == expensesSetting) {
-                expensesDifference = updateTable('expensesTable', item, newPrice);
-            }
-            if (window.prices) {
-                if (!window.prices[item]) window.prices[item] = { "ask": -1, "bid": -1, "vendor": _combatsimulator_data_itemDetailMap_json__WEBPACK_IMPORTED_MODULE_3__[item].sellPrice };
-                if (revenueSetting == 'bid') {
-                    window.prices[item]['bid'] = newPrice;
-                } else {
-                    window.prices[item]['ask'] = newPrice;
-                }
-            }
-        }
-
-        window.expenses += expensesDifference;
-        document.getElementById('expensesSpan').innerText = window.expenses.toLocaleString();
-        window.revenue += revenueDifference;
-        document.getElementById('revenueSpan').innerText = window.revenue.toLocaleString();
-        window.noRngRevenue += noRngRevenueDifference;
-        document.getElementById('noRngRevenueSpan').innerText = window.noRngRevenue.toLocaleString();
-
-        window.profit = window.revenue - window.expenses;
-        document.getElementById('profitPreview').innerText = window.profit.toLocaleString();
-        document.getElementById('profitSpan').innerText = window.profit.toLocaleString();
-        window.noRngProfit = window.noRngRevenue - window.expenses;
-        document.getElementById('noRngProfitSpan').innerText = window.noRngProfit.toLocaleString();
-        document.getElementById('noRngProfitPreview').innerText = window.noRngProfit.toLocaleString();
-    }
-});
-
-function updateTable(tableId, item, price) {
-    let row = document.querySelector('#' + tableId + ' .' + CSS.escape(item));
-    if (row == null) {
-        return 0;
-    }
-
-    row = row.querySelectorAll('td');
-    let priceTd = row[1];
-    let amountTd = row[2];
-    let totalTd = row[3];
-    let oldTotal = totalTd.innerText;
-    let newTotal = price * amountTd.innerText;
-
-    if (priceTd.innerText != price) {
-        priceTd.innerText = price;
-    }
-    totalTd.innerText = newTotal;
-
-    return newTotal - oldTotal;
-}
-
-// #endregion
-
 function initPatchNotes() {
     const patchNotesRows = document.getElementById("patchNotes");
     for (const pn in _patchNote_json__WEBPACK_IMPORTED_MODULE_26__) {
@@ -7815,4 +7385,7 @@ updateUI();
 ;
 
 // Keep the Webpack bootstrap independently loadable by the data verification tests.
-import { createRunHistory } from "./js/simulation-history.js?v=20261224-1";
+import { createRunHistory } from "./js/simulation-history.js?v=20261227-1";
+import { createEconomyPanel } from "./js/economy-panel.js?v=20261227-1";
+import { dungeonRewardRates } from "./js/dungeon-economy.js?v=20261227-1";
+import { levelPenalty } from "./js/simulation-economy.js?v=20261227-1";

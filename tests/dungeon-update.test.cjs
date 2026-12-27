@@ -30,11 +30,12 @@ const baseTierZero = new Set([
 ].map(name => "/monsters/" + name));
 const read = name => fs.readFileSync(path.join(__dirname, "..", name), "utf8");
 const ui = read("bundle.js");
-const rewards = vm.runInNewContext(ui.slice(ui.indexOf("function dungeonRewards("), ui.indexOf("function showKills(")) + "dungeonRewards");
+let dungeonRewardRates;
 const monsterId = name => "/monsters/" + name;
 let worker, Zone, actions, monsters, uiActions, loot, result, seed;
 
 before(async () => {
+    ({ dungeonRewardRates } = await import("../js/dungeon-economy.js"));
     worker = vm.createContext({
         console: { ...console, log() {} }, EventTarget, Event, CustomEvent, structuredClone, onmessage: null,
         location: "https://simulator.invalid/0.bundle.js",
@@ -115,15 +116,15 @@ for (const [area, waves, phases, bosses] of dungeons) {
             { itemHrid: "/items/purity_rune", dropRate: base, dropRatePerDifficultyTier: step, minCount: 1, maxCount: 1 },
         ]);
         for (const [difficultyTier, chance] of [0, 0.36, 1].entries()) {
-            const result = { difficultyTier, dungeonsCompleted: 6 };
-            const [chest, refined, rune] = rewards(result, dungeon.rewardDropTable, 2);
+            const result = { difficultyTier, dungeonsCompleted: 6, numberOfPlayers: 5 };
+            const [chest, refined, rune] = dungeonRewardRates(result, "player1", dungeon);
             const runeChance = [0, t1, t2][difficultyTier];
             assert.ok(Math.abs(rune.chance - runeChance) < 1e-10);
-            assert.ok(Math.abs(rune.hourly - 3 * runeChance) < 1e-10);
-            assert.equal(chest.hourly, 3);
+            assert.ok(Math.abs(rune.quantity / 2 - 3 * runeChance) < 1e-10);
+            assert.equal(chest.quantity / 2, 3);
             assert.equal(refined.chance, chance);
-            assert.equal(refined.hourly, 3 * chance);
-            assert.equal(rewards({ ...result, dungeonsCompleted: 0 }, dungeon.rewardDropTable, 2)[0].hourly, 0);
+            assert.equal(refined.quantity / 2, 3 * chance);
+            assert.equal(dungeonRewardRates({ ...result, dungeonsCompleted: 0 }, "player1", dungeon)[0].quantity, 0);
         }
         assert.ok(loot[prefix + "_chest"].some(drop => drop.itemHrid === prefix + "_essence"
             && drop.dropRate === 1 && drop.minCount === 400 && drop.maxCount === 800));

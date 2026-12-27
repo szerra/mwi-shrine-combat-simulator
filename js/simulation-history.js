@@ -78,10 +78,10 @@ function memberStats(result, player, hours, economy) {
         hp: player.hp, mp: player.mp,
         ...pairs(skills, name => (xp?.[name] ?? 0) / hours),
     };
-    if (!result.isDungeon && !result.isLabyrinth) {
+    if (!result.isLabyrinth && economy) {
         const { noRngTotal, expenses } = economy(result, id);
-        stats.profit = (noRngTotal - expenses) / hours;
-        stats.cost = expenses / hours;
+        stats.profit = noRngTotal == null || expenses == null ? null : (noRngTotal - expenses) / hours;
+        stats.cost = expenses == null ? null : expenses / hours;
     }
     return stats;
 }
@@ -90,9 +90,8 @@ export function summarizeArea(result, players, economy) {
     const hours = result.simulatedTime / HOUR;
     if (!(hours > 0)) throw new Error("Missing simulation time");
     const byPlayer = Object.fromEntries(players.map(p => [p.id, memberStats(result, p, hours, economy)]));
-    // Follow the results panel. Only completed encounters count toward encounter rates.
-    const finish = result.isDungeon && result.lastDungeonFinishTime > 0
-        ? result.lastDungeonFinishTime : result.lastEncounterFinishTime;
+    // Include late wipes and unfinished runs in the dungeon reward denominator.
+    const finish = result.isDungeon ? 0 : result.lastEncounterFinishTime;
     const encounterHours = finish > 0 ? finish / HOUR : hours;
     const shared = {};
     if (result.isDungeon) {
@@ -236,6 +235,13 @@ export function createRunHistory({ i18n, combatDetails, economy }) {
             player => { current.member = player; }));
         who.append(node("span", run.players.length + " " + t("members"), "history-sub"));
         box.append(who);
+        const market = run.market;
+        if (market && market.state !== "idle" && !("attempts" in area.shared)) {
+            const parts = [i18n.t("common:economy." + market.state)];
+            if (market.quoteTime) parts.push(new Date(market.quoteTime).toLocaleString());
+            if (market.custom) parts.push(i18n.t("common:economy.custom"));
+            box.append(node("div", parts.join(" · "), "history-sub"));
+        }
         return box;
     }
 
@@ -330,6 +336,7 @@ export function createRunHistory({ i18n, combatDetails, economy }) {
         controls.append(card("A", a), card("B", b));
         const hint = [];
         if (b) {
+            if (JSON.stringify(a.run.market) !== JSON.stringify(b.run.market)) hint.push(t("quoteChange"));
             if (a.area.key !== b.area.key) hint.push(t("differentArea"));
             if (a.member.name !== b.member.name) hint.push(t("differentPlayer"));
             if (a.run.players.length !== b.run.players.length ||

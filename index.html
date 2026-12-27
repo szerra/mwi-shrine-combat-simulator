@@ -101,6 +101,16 @@
             padding: 15px; /* Padding inside the box */
             box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); /* Optional shadow for better visibility */
         }
+        .profit-table td { vertical-align: middle; font-variant-numeric: tabular-nums; }
+        .profit-table td:nth-child(2) { width: 26%; min-width: 7.5rem; }
+        .profit-table td:not(:first-child), .profit-table input { text-align: right; }
+        .profit-table td:first-child { min-width: 6rem; }
+        #editPricesModal .modal-body, #allSimsModal .modal-body { overflow-x: auto; }
+        #hourlyProfit, #hourlyProfitModal { font-variant-numeric: tabular-nums; }
+        #hourlyProfit { font-size: 1.2em; }
+        #economyNotice:empty, #priceNotice:empty { display: none; }
+        #editPricesModal h3 { font-size: 1.1rem; }
+        #editPricesModal table { margin-bottom: 0; }
     </style>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -111,7 +121,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/i18next/21.6.10/i18next.min.js" integrity="sha512-4WlJJ18bTOvB8ask0iufUvS/N3NDs2NJUKXGeK9CGoFayxUASLGsiBAvMtO+dfdp+MNzaOZLStxIwc2rZz5hSg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/i18next-browser-languagedetector/6.1.3/i18nextBrowserLanguageDetector.min.js" integrity="sha512-w/1n/omCK6/QXznOMYrp+arhVcWM87ioNqNkpWyFYhDFBgLNiwUG9Omp/YGPwy5Q/p7lktUI1eXZX3nN/TDDAA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/i18next-http-backend/1.3.2/i18nextHttpBackend.min.js" integrity="sha512-6KSl9S4uqyiqhlImZ5pcEQKCU7Mk/nyr+nJQAZe9ZY9en6cUmQKG/b3v1Db/1fOiV5zdOjjwWQ/S90p7eDLxgA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-    <link rel="stylesheet" href="js/simulation-history.css?v=20261224-1" />
+    <link rel="stylesheet" href="js/simulation-history.css?v=20261227-1" />
 </head>
 
 <body class="p-3">
@@ -572,6 +582,7 @@
                                     Edit Prices
                                 </button>
                             </div>
+                            <small class="col-12 mt-2" role="status" id="marketStatus"></small>
                         </div>
                         <div class="row pt-3">
                             <div class="col-md-auto">
@@ -1228,16 +1239,28 @@
                             <div class="col-md-2 text-end"><b>%</b></div>
                         </div>
                         <div id="simulationResultTotalDamageTaken" class="mb-2"></div>
-                        <div class="row pt-2">
-                            <b><span data-i18n="common:profit">Profit</span>: <span id="profitPreview"></span></b>
+                        <div class="border-top mt-3 pt-2">
+                            <div class="d-flex align-items-baseline justify-content-between flex-wrap gap-1">
+                                <b data-i18n="common:history.profit">Expected net / h</b>
+                                <strong id="hourlyProfit">—</strong>
+                            </div>
+                            <div class="d-flex justify-content-between gap-2">
+                                <span data-i18n="common:noRNGProfit">Expected net (total)</span>
+                                <span id="noRngProfitPreview">—</span>
+                            </div>
+                            <div id="samplePreview" hidden>
+                                <div class="d-flex justify-content-between gap-2">
+                                    <span data-i18n="common:profit">Random net (total)</span>
+                                    <span id="profitPreview"></span>
+                                </div>
+                            </div>
+                            <small id="economyNotice" class="mt-1" role="status"></small>
+                            <button type="button" class="btn btn-sm btn-outline-primary mt-2" data-bs-toggle="modal" data-bs-target="#editPricesModal" data-i18n="common:editPrices"></button>
                         </div>
-                        <div class="row pt-2">
-                            <b><span data-i18n="common:noRNGProfit">No RNG Profit</span>: <span id="noRngProfitPreview"></span></b>
+                        <div id="sampleDrops" hidden>
+                            <div class="row pt-2"><b data-i18n="common:dropTotal">Drops (total)</b></div>
+                            <div id="simulationResultDrops"></div>
                         </div>
-                        <div class="row pt-2">
-                            <b data-i18n="common:dropTotal">Drops (Total)</b>
-                        </div>
-                        <div class="row" id="simulationResultDrops"></div>
                         <div class="row pt-2 d-none" id="noRngDropsAccordion">
                             <div class="col">
                                 <div class="accordion">
@@ -1758,11 +1781,12 @@
                 <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center;">
                     <h5 class="modal-title" style="margin: 0;" data-i18n="common:simulateAllZonesResults">Simulate All Zones Results</h5>
                     <div style="display: flex; gap: 10px;">
-                        <button type="button" class="btn btn-primary" id="buttonExportResults" data-bs-dismiss="modal" data-i18n="common:exportToCSV">Export To CSV</button>
+                        <button type="button" id="buttonExportResults" class="btn btn-primary export-results" data-bs-dismiss="modal" data-i18n="common:exportToCSV">Export To CSV</button>
                         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
                 </div>
                 <div class="modal-body">
+                    <div id="batchMarketStatus" class="small mb-2"></div>
                     <table id="allZonesData">
                         <thead>
                             <tr>
@@ -1782,6 +1806,7 @@
                                 <th data-i18n="common:noRNGRevenue">noRngRevenue</th>
                                 <th data-i18n="common:expense">expenses</th>
                                 <th data-i18n="common:noRNGProfit">noRngProfit</th>
+                                <th data-i18n="common:history.profit">Expected net / h</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -1790,7 +1815,7 @@
                     </table>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-primary" id="buttonExportResults" data-bs-dismiss="modal" data-i18n="common:exportToCSV">Export To CSV</button>
+                    <button type="button" class="btn btn-primary export-results" data-bs-dismiss="modal" data-i18n="common:exportToCSV">Export To CSV</button>
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common:controls.close">Close</button>
                 </div>
             </div>
@@ -2014,50 +2039,28 @@
                 <div class="modal-body">
                     <div class="container-fluid">
                         <div class="row">
-                            <div class="col-12 mb-4">
-                                <h3><span data-i18n="common:profit">Profit</span>: <span id="profitSpan"></span></h3>
+                            <div class="col-12 mb-3">
+                                <div id="priceModalStatus" class="small mb-2"></div>
+                                <p class="small mb-2" data-i18n="common:economy.help"></p>
+                                <p class="small mb-2" id="priceNotice"></p>
+                                <button type="button" id="resetPrices" class="btn btn-sm btn-outline-secondary" data-i18n="common:economy.reset" disabled></button>
+                            </div>
+                            <div class="col-12 mb-3">
+                                <div class="fs-5 fw-semibold"><span data-i18n="common:history.profit"></span>　<span id="hourlyProfitModal">—</span></div>
+                                <div><span data-i18n="common:noRNGProfit"></span>　<span id="noRngProfitSpan"></span></div>
+                                <div id="sampleProfit" hidden><span data-i18n="common:profit"></span>　<span id="profitSpan"></span></div>
                             </div>
                             <div class="col-12 mb-4">
-                                <h3><span data-i18n="common:noRNGProfit">No RNG Profit</span>: <span id="noRngProfitSpan"></span></h3>
+                                <h3><span data-i18n="common:expense"></span>　<span id="expensesSpan"></span></h3>
+                                <div class="table-responsive"><table class="table table-bordered table-striped profit-table" id="expensesTable"><tbody></tbody></table></div>
                             </div>
                             <div class="col-12 mb-4">
-                                <h3><span data-i18n="common:expense">Expenses</span>: <span id="expensesSpan"></span></h3>
-                                <table class="table table-bordered table-striped profit-table" id="expensesTable">
-                                    <tbody>
-                                        <tr>
-                                            <th data-i18n="marketplacePanel.item">Item</th>
-                                            <th data-i18n="marketplacePanel.price">Price</th>
-                                            <th data-i18n="common:amount">Amount</th>
-                                            <th data-i18n="common:total">Total</th>
-                                        </tr>
-                                    </tbody>
-                                </table>
+                                <h3><span data-i18n="common:noRNGRevenue"></span>　<span id="noRngRevenueSpan"></span></h3>
+                                <div class="table-responsive"><table class="table table-bordered table-striped profit-table" id="noRngRevenueTable"><tbody></tbody></table></div>
                             </div>
-                            <div class="col-12 mb-4">
-                                <h3><span data-i18n="common:revenue">Revenue</span>: <span id="revenueSpan"></span></h3>
-                                <table class="table table-bordered table-striped profit-table" id="revenueTable">
-                                    <tbody>
-                                        <tr>
-                                            <th data-i18n="marketplacePanel.item">Item</th>
-                                            <th data-i18n="marketplacePanel.price">Price</th>
-                                            <th data-i18n="common:amount">Amount</th>
-                                            <th data-i18n="common:total">Total</th>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                            <div class="col-12 mb-4">
-                                <h3><span data-i18n="common:noRNGRevenue">No RNG Revenue</span>: <span id="noRngRevenueSpan"></span></h3>
-                                <table class="table table-bordered table-striped profit-table" id="noRngRevenueTable">
-                                    <tbody>
-                                        <tr>
-                                            <th data-i18n="marketplacePanel.item">Item</th>
-                                            <th data-i18n="marketplacePanel.price">Price</th>
-                                            <th data-i18n="common:amount">Amount</th>
-                                            <th data-i18n="common:total">Total</th>
-                                        </tr>
-                                    </tbody>
-                                </table>
+                            <div id="sampleRevenue" class="col-12 mb-4" hidden>
+                                <h3><span data-i18n="common:revenue"></span>　<span id="revenueSpan"></span></h3>
+                                <div class="table-responsive"><table class="table table-bordered table-striped profit-table" id="revenueTable"><tbody></tbody></table></div>
                             </div>
                         </div>
                     </div>
@@ -2191,10 +2194,10 @@
             </div>
         </div>
     </div>
-    <script src="js/i18n.js?v=20261224-1"></script>
+    <script src="js/i18n.js?v=20261227-1"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.2.0/js/bootstrap.bundle.min.js" integrity="sha512-9GacT4119eY3AcosfWtHMsT5JyZudrexyEVzTBWV3viP/YfB9e2pEy3N7WXL3SV6ASXpTU0vzzSxsbfsuUH4sQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js" integrity="sha512-Y51n9mtKTVBh3Jbx5pZSJNDDMyY+yGe77DGtBPzRlgsf/YLCh13kSZ3JmfHGzYFCmOndraf0sQgfM654b7dJ3w==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-    <script src="bundle.js?v=20261224-1" type="module"></script>
+    <script src="bundle.js?v=20261227-1" type="module"></script>
 </body>
 <footer>
     <div style="text-align: center;">

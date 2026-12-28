@@ -5,7 +5,7 @@ const vm = require("node:vm");
 const { before, test } = require("node:test");
 
 const second = 1e9;
-let CombatSimulator, Monster, Player, Zone;
+let Ability, CombatSimulator, Monster, Player, Zone;
 
 before(async () => {
     const worker = vm.createContext({
@@ -18,7 +18,7 @@ before(async () => {
     load("0.bundle.js");
     await new Promise(resolve => setImmediate(resolve));
     worker.webpackChunkmwicombatsimulator.push([["combat-status-test"], {}, requireModule => {
-        [CombatSimulator, Monster, Player, Zone] = ["combatSimulator", "monster", "player", "zone"].map(
+        [Ability, CombatSimulator, Monster, Player, Zone] = ["ability", "combatSimulator", "monster", "player", "zone"].map(
             name => requireModule("./src/combatsimulator/" + name + ".js").default
         );
     }]);
@@ -36,6 +36,101 @@ function battle(zone = null) {
     sim.simulationTime = 0;
     return sim;
 }
+
+test("events at the same time stay FIFO after removal and after clearing the queue", () => {
+    const queue = battle().eventQueue;
+    const add = (type, time = second) => queue.addEvent({ type, time });
+    const take = count => Array.from({ length: count }, () => queue.getNextEvent().type);
+    add("first");
+    add("removed");
+    add("later", 2 * second);
+    add("second");
+    add("earlier", 0);
+    add("third");
+    add("fourth");
+    queue.clearEventsOfType("removed");
+    assert.deepEqual(take(6), ["earlier", "first", "second", "third", "fourth", "later"]);
+
+    add("discarded", 0);
+    queue.clear();
+    add("one");
+    add("two");
+    add("three");
+    add("four");
+    assert.deepEqual(take(4), ["one", "two", "three", "four"]);
+    assert.equal(queue.getNextEvent(), undefined);
+});
+
+function manaTick(source, time, manapointRestore, totalTicks = 1) {
+    return {
+        type: "consumableTick", source, time, currentTick: 1, totalTicks,
+        consumable: { hrid: "/items/star_fruit_yogurt", manapointRestore },
+    };
+}
+
+test("simulation includes every tick at the deadline, excludes later ticks and uses the requested duration", async () => {
+    for (const [limit, restored] of [[2 * second, 7], [2 * second - 1, 1]]) {
+        const sim = battle();
+        const [player] = sim.players;
+        // Replace only this battle's opening encounter with a known timeline.
+        sim.processCombatStartEvent = () => {
+            player.combatDetails.currentManapoints = 0;
+            sim.eventQueue.addEvent(manaTick(player, second, 1));
+            sim.eventQueue.addEvent(manaTick(player, 2 * second, 2));
+            sim.eventQueue.addEvent(manaTick(player, 2 * second, 4));
+            sim.eventQueue.addEvent(manaTick(player, 2 * second + 1, 8));
+        };
+        const result = await sim.simulate(limit);
+        assert.equal(result.simulatedTime, limit);
+        assert.equal(result.manapointsGained.player1["/items/star_fruit_yogurt"], restored);
+    }
+});
+
+function blindedCaster() {
+    const sim = battle();
+    const [player] = sim.players;
+    sim.enemies = [new Monster("/monsters/orion")];
+    sim.enemies[0].reset();
+    const spell = new Ability("/abilities/firestorm", 1, []);
+    player.abilities = [spell];
+    player.isBlinded = true;
+    return { sim, player, spell };
+}
+
+test("a blinded player waiting for a cooldown is not woken by mana recovery", async () => {
+    const { sim, player, spell } = blindedCaster();
+    player.combatDetails.currentManapoints = spell.manaCost;
+    spell.lastUsed = 0;
+    sim.addNextAttackEvent(player);
+    await sim.processEvent(manaTick(player, spell.cooldownDuration, 1));
+    assert.equal(player.combatDetails.currentManapoints, spell.manaCost + 1);
+    assert.equal(sim.eventQueue.getNextEvent()?.type, undefined);
+    assert.equal(player.isOutOfMana, false);
+});
+
+test("a blinded player short of mana retries the spell only after an effective recovery tick", async () => {
+    const { sim, player, spell } = blindedCaster();
+    player.combatDetails.currentManapoints = spell.manaCost - 1;
+    sim.addNextAttackEvent(player);
+    assert.equal(player.isOutOfMana, true);
+    // One MP over two ticks rounds down to zero on the first tick.
+    await sim.processEvent(manaTick(player, second, 1, 2));
+    assert.equal(player.combatDetails.currentManapoints, spell.manaCost - 1);
+    const next = sim.eventQueue.getNextEvent();
+    assert.equal(next.type, "consumableTick");
+    await sim.processEvent(next);
+    assert.equal(player.combatDetails.currentManapoints, spell.manaCost);
+    const retry = sim.eventQueue.getNextEvent();
+    assert.equal(retry.type, "awaitCooldownEvent");
+    assert.equal(retry.time, next.time);
+    await sim.processEvent(retry);
+    assert.equal(player.isOutOfMana, false);
+    const cast = sim.eventQueue.getNextEvent();
+    assert.equal(cast.type, "abilityCastEndEvent");
+    assert.equal(cast.source, player);
+    assert.equal(cast.ability, spell);
+    assert.equal(sim.eventQueue.getNextEvent(), undefined);
+});
 
 test("simultaneous deaths on the last dungeon wave cause one wipe and no clear", async () => {
     const zone = new Zone("/actions/combat/constellation_temple", 0);

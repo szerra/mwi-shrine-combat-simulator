@@ -1,4 +1,4 @@
-import { summarizeArea } from "./simulation-history.js?v=20261227-1";
+import { summarizeArea } from "./simulation-history.js?v=20261228-4";
 import { replaceCrates } from "./crate-candidates.js?v=20261228-2";
 
 // Preserve missing prices and undefined rates. Averaging only the profitable
@@ -14,7 +14,7 @@ function meanStats(samples) {
 
 export async function runGear({
     request, playerId, candidates, swap, combatDetails, economy,
-    rounds = 3, seedOffset = 0, signal, onProgress = () => {}, onResult = () => {},
+    rounds = 5, seedOffset = 0, signal, onProgress = () => {}, onResult = () => {},
 }) {
     const index = request.players.findIndex(player => player.hrid === playerId);
     if (index < 0) throw new Error("Missing comparison player");
@@ -90,7 +90,7 @@ export async function runGear({
                         group.usage[id] = (group.usage[id] || 0) + amount / hours / rounds;
                     }
                     group.samples[job.request.gearRound] = { ...shared, ...byPlayer[playerId],
-                        mana:rate("manaUsed"), restored:rate("hitpointsGained") };
+                        restored:rate("hitpointsGained") };
                     if (++group.count === rounds) {
                         const { candidate, samples } = group;
                         onResult({ candidate, samples, stats: meanStats(samples), usage:group.usage });
@@ -113,7 +113,7 @@ export async function runGear({
         try {
             onProgress({ done, total });
             for (let i = 0; i < size && !closed; i++) {
-                const worker = new Worker(new URL("../gear-worker.js?v=20261228-1", import.meta.url));
+                const worker = new Worker(new URL("../gear-worker.js?v=20261228-4", import.meta.url));
                 pool.push(worker);
                 worker.onerror = event => finish(new Error(event.message || "Gear worker failed"));
                 worker.onmessageerror = () => finish(new Error("Invalid gear simulation response"));

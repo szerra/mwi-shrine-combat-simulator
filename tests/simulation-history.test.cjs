@@ -49,6 +49,43 @@ test("capture keeps a small independent loadout for a non-contiguous party slot"
     assert.equal(original.mp, 1900);
 });
 
+test("history compares the actual per-slot conditions for yogurt, coffee and abilities", () => {
+    const request = fixture();
+    const [player] = request.players;
+    const mp = { dependencyHrid: "/combat_trigger_dependencies/self", conditionHrid: "/combat_trigger_conditions/missing_mp",
+        comparatorHrid: "/combat_trigger_comparators/greater_than_equal", value: 600 };
+    const inactive = { ...mp, conditionHrid: "/combat_trigger_conditions/attack_coffee",
+        comparatorHrid: "/combat_trigger_comparators/is_inactive" };
+    player.food = [null, null, { hrid: "/items/star_fruit_yogurt", triggers: [mp] }];
+    player.drinks = [{ hrid: "/items/attack_coffee", triggers: [inactive] }];
+    player.abilities[0].triggers = [mp, inactive];
+    const snapshot = () => captureRun(request, "player3", () => "Mage", () => ({})).players[0].settings;
+    const first = snapshot();
+    const rule = [mp.dependencyHrid, mp.conditionHrid, mp.comparatorHrid, "600"];
+    assert.deepEqual(first["food.3"].rules, [rule]);
+    assert.equal(first["food.3"].hrid, "/items/star_fruit_yogurt");
+    assert.ok(!("food.1" in first));
+    assert.equal(first["ability.1"].level, 45);
+    assert.deepEqual(first["ability.1"].rules, [rule, ...first["drinks.1"].rules]);
+    inactive.value = 0;
+    inactive.expectedStrength = 5;
+    assert.deepEqual(snapshot(), first);
+    mp.value = 300;
+    const changed = snapshot();
+    assert.notDeepEqual(changed["food.3"], first["food.3"]);
+    assert.notDeepEqual(changed["ability.1"], first["ability.1"]);
+    player.food[2].hrid = "/items/dragon_fruit_yogurt";
+    player.drinks[0].triggers = [];
+    const swapped = snapshot();
+    assert.equal(swapped["food.3"].hrid, "/items/dragon_fruit_yogurt");
+    assert.equal(swapped["food.3"].rules[0].at(-1), "300");
+    assert.deepEqual(swapped["drinks.1"].rules, []);
+    request.labyrinth = { crates: ["/items/crate"] };
+    const maze = snapshot();
+    assert.deepEqual(maze.crates, request.labyrinth.crates);
+    assert.ok(!("food.3" in maze || "drinks.1" in maze));
+});
+
 test("DPS, XP, deaths, encounters and net profit use the appropriate per-player time bases", () => {
     const area = summarizeArea(battle, players, (_, id) => ({
         noRngTotal: id === "player3" ? 5000 : 2000, expenses: 2400,
@@ -66,6 +103,33 @@ test("DPS, XP, deaths, encounters and net profit use the appropriate per-player 
     assert.equal(area.byPlayer.player5.profit, -200);
     assert.equal(area.byPlayer.player5.xp, 0);
     assert.ok(!("attacks" in area));
+});
+
+test("mana per hour and time short of MP use elapsed time including an open interval", () => {
+    const { byPlayer } = summarizeArea({ ...battle, manaUsed: { player3: { fireball: 200, heal: 40 }, player5: {} },
+        abilityCasts: { player3: 51 },
+        playerRanOutOfManaTime: {
+            player3: { totalTimeForOutOfMana: hour / 4, isOutOfMana: true, startTimeForOutOfMana: 1.75 * hour },
+            player5: { totalTimeForOutOfMana: hour / 4, isOutOfMana: false, startTimeForOutOfMana: hour },
+        },
+    }, players);
+    assert.equal(byPlayer.player3.mana, 120);
+    assert.equal(byPlayer.player3.casts, 25.5);
+    assert.equal(byPlayer.player5.casts, 0);
+    assert.equal(byPlayer.player3.oom, 25);
+    assert.equal(byPlayer.player5.mana, 0);
+    assert.equal(byPlayer.player5.oom, 12.5);
+});
+
+test("missing mana telemetry is distinct from a confirmed zero", () => {
+    const { byPlayer } = summarizeArea({ ...battle, playerRanOutOfMana: { player3: false, player5: true } }, players);
+    assert.equal(byPlayer.player3.mana, null);
+    assert.equal(byPlayer.player3.casts, null);
+    assert.equal(byPlayer.player3.oom, 0);
+    assert.equal(byPlayer.player5.oom, null);
+    assert.equal(summarizeArea(battle, players).byPlayer.player3.oom, null);
+    const incomplete = { player3: { isOutOfMana: true, totalTimeForOutOfMana: 0 } };
+    assert.equal(summarizeArea({ ...battle, playerRanOutOfManaTime: incomplete }, players).byPlayer.player3.oom, null);
 });
 
 test("dungeons include late wipes, keys and chest profits while labyrinths only show battle stats", () => {

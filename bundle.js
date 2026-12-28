@@ -2154,7 +2154,7 @@ module.exports = /*#__PURE__*/JSON.parse('{"/talisman_modifiers/ability_damage":
 /******/ 		// This function allow to reference async chunks
 /******/ 		__webpack_require__.u = (chunkId) => {
 /******/ 			// return url for filenames based on template
-/******/ 			return "" + chunkId + ".bundle.js?v=20261227-1";
+/******/ 			return "" + chunkId + ".bundle.js?v=20261228-4";
 /******/ 		};
 /******/ 	})();
 /******/
@@ -5614,6 +5614,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
         const maze = room.checked || allRooms.checked;
+        document.getElementById("fixedCombatSeed").disabled = group.checked || solo.checked || allRooms.checked;
         document.getElementById('zoneCheckBox').classList.toggle('d-none', !group.checked);
         document.getElementById('soloCheckBox').classList.toggle('d-none', !solo.checked);
         document.getElementById('labyrinthSupplyItemsBox').classList.toggle('d-none', !maze);
@@ -5857,9 +5858,10 @@ function startSimulation(selectedPlayers) {
     buttonStopSimulation.style.display = "block";
     if (mode !== "allZones" && mode !== "allRooms") {
         let workerMessage = { ...singleRequest, workerId: Math.floor(Math.random() * 1e9).toString() };
+        workerMessage.fixedSeed = document.getElementById("fixedCombatSeed").checked;
         simStartTime = Date.now();
         if (!worker) {
-            worker = new Worker(new URL(/* worker import */ __webpack_require__.p + __webpack_require__.u("src_multiWorker_js-_004d3"), __webpack_require__.b));
+            worker = new Worker(new URL(/* worker import */ __webpack_require__.p + __webpack_require__.u(2), __webpack_require__.b));
         }
         dispatchSimulation(worker, workerMessage, onWorkerMessage);
     } else if (mode === "allRooms") {
@@ -7467,9 +7469,9 @@ updateUI();
 ;
 
 // Keep the Webpack bootstrap independently loadable by the data verification tests.
-import { createRunHistory } from "./js/simulation-history.js?v=20261227-1";
+import { createRunHistory } from "./js/simulation-history.js?v=20261228-4";
 import { createEconomyPanel } from "./js/economy-panel.js?v=20261228-1";
-import { initGearAdvisor } from "./js/gear-advisor.js?v=20261228-3";
-import { editProfile } from "./js/trial-setup.js?v=20261228-2";
+import { initGearAdvisor } from "./js/gear-advisor.js?v=20261228-4";
+import { editProfile } from "./js/trial-setup.js?v=20261228-4";
 import { dungeonRewardRates } from "./js/dungeon-economy.js?v=20261227-1";
 import { levelPenalty } from "./js/simulation-economy.js?v=20261227-1";

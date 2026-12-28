@@ -1,6 +1,6 @@
 // All scores refer to an actual worker run. Keep full precision for ranking
 // and do not turn an unavailable price, clear time or rate into zero.
-export const lowerBetter = new Set(["deaths", "teamDeaths", "cost", "wipes", "clearMinutes"]);
+export const lowerBetter = new Set(["deaths", "teamDeaths", "cost", "wipes", "clearMinutes", "oom"]);
 export const skills = ["attack", "melee", "defense", "ranged", "magic", "stamina", "intelligence"];
 export function metricsFor(mode) {
     const field = mode === "maze" ? ["success", "attempts"]
@@ -26,10 +26,33 @@ export function compare(base, row, key) {
         range: paired ? [Math.min(...values), Math.max(...values)] : null };
 }
 
-// Allow exploration of over-level gear, but never call it a recommendation.
+// Conservative selection rule for the available round counts, not a confidence
+// interval. Require a meaningful gain both on average and in individual pairs
+// so one lucky run plus several tiny changes cannot earn a recommendation.
+const requiredRounds = new Map([[5,5], [10,9], [20,15]]);
+function assess(base, row, key, {gain, wins}) {
+    if (gain == null || wins == null) return "noData";
+    const needed = requiredRounds.get(row.samples.length);
+    if (!needed) return "preview";
+    if (gain <= 0) return "noGain";
+    const meaningful = (before, improvement) =>
+        improvement >= (key === "success" ? 1 : Math.max(0.01, Math.abs(before) * 0.01));
+    if (!meaningful(base.stats[key], gain)) return "small";
+    const sign = lowerBetter.has(key) ? -1 : 1;
+    const count = row.samples.filter((s,i) => {
+        const before = base.samples[i][key];
+        return meaningful(before, sign * (s[key] - before));
+    }).length;
+    return count >= needed ? "stable" : "uncertain";
+}
+
+// Keep every measured delta available to explore, even in preview mode.
 export function rankRows(base, rows, key, budget = null) {
     return rows.filter(r => budget == null || (Number.isFinite(r.quote.cost) && r.quote.cost <= budget))
-        .map(r => ({ ...r, ...compare(base, r, key) }))
+        .map(r => {
+            const change = compare(base, r, key);
+            return { ...r, ...change, verdict: assess(base, r, key, change) };
+        })
         .sort((a,b) => Number(a.gain == null) - Number(b.gain == null)
             || b.gain - a.gain || b.wins - a.wins || a.candidate.key.localeCompare(b.candidate.key));
 }
@@ -74,8 +97,8 @@ export function combine(candidates) {
 export function shortlist(ranked, budget = null) {
     const selected = [];
     let cost = 0;
-    for (const { candidate, gain, quote } of ranked) {
-        if (!(gain > 0) || candidate.parts || candidate.unmet) continue;
+    for (const { candidate, gain, quote, verdict } of ranked) {
+        if (verdict !== "stable" || !(gain > 0) || candidate.parts || candidate.unmet) continue;
         if (budget != null && (quote.cost == null || cost + quote.cost > budget)) continue;
         if (selected.length && !combine([...selected, candidate])) continue;
         selected.push(candidate);

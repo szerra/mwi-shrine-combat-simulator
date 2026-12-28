@@ -1,3 +1,5 @@
+import traditional from "./gear-zh.js?v=20261228-1";
+
 // A run contains the selected loadouts once, plus small summaries for each area.
 // Never retain a worker result (damage histograms, graphs or wipe logs).
 const HOUR = 3.6e12;
@@ -6,6 +8,17 @@ const shrines = ["force", "tempo", "spirit", "rarity", "scholar"];
 const sum = obj => Object.values(obj ?? {}).reduce((n, v) => n + v, 0);
 const entries = obj => Object.entries(obj ?? {});
 const pairs = (keys, fn) => Object.fromEntries(keys.map(k => [k, fn(k)]));
+
+// Compare only the rules the engine actually reads. Runtime fields such as
+// expectedStrength, or a stale numeric value on a status check, are not settings.
+function triggeredSlot({ hrid, level, triggers }) {
+    const rules = triggers?.map(({ dependencyHrid, conditionHrid, comparatorHrid, value = 0 }) => {
+        const parts = [dependencyHrid, conditionHrid, comparatorHrid];
+        if (comparatorHrid.endsWith("_equal")) parts.push(String(Number(value)));
+        return parts;
+    });
+    return { hrid, level, rules };
+}
 
 function loadout(player, request) {
     const { personalBuffs, mooPass, comExp, comDrop } = request.extra;
@@ -21,7 +34,7 @@ function loadout(player, request) {
         if (item?.hrid) values[slot] = [item.hrid, "+" + item.enhancementLevel];
     }
     player.abilities.forEach((a, i) => {
-        if (a) values["ability." + (i + 1)] = [a.hrid, "Lv." + a.level];
+        if (a) values["ability." + (i + 1)] = triggeredSlot(a);
     });
     for (const [key, level] of entries(player.houseRooms)) if (level) values[key] = level;
     for (const talisman of player.slottedTalismans ?? []) {
@@ -31,7 +44,11 @@ function loadout(player, request) {
         values.crates = supplies.crates ?? [];
         for (const [key, level] of entries(player.labyrinthUpgrades)) if (level) values[key] = level;
     } else {
-        for (const kind of ["food", "drinks"]) values[kind] = player[kind].filter(Boolean).map(i => i.hrid);
+        for (const kind of ["food", "drinks"]) {
+            player[kind].forEach((item, i) => {
+                if (item) values[kind + "." + (i + 1)] = triggeredSlot(item);
+            });
+        }
     }
     values.buffs = buffs ?? [];
     for (const [id, done] of entries(player.achievements)) if (done) values[id] = true;
@@ -52,6 +69,7 @@ export function captureRun(request, activeId, nameFor, combatDetails) {
     });
     return structuredClone({
         players, hours: request.simulationTimeLimit / HOUR,
+        fixedSeed: request.fixedSeed === true,
         activeId: players.some(p => p.id === activeId) ? activeId : players[0].id,
     });
 }
@@ -68,6 +86,17 @@ function damageDone(attacks) {
     return total;
 }
 
+function manaShortagePercent(result, id) {
+    const state = result.playerRanOutOfManaTime?.[id];
+    if (!state) return result.playerRanOutOfMana?.[id] === false ? 0 : null;
+    // A simulation may end before the last out-of-mana interval closes.
+    const elapsed = result.simulatedTime;
+    const { totalTimeForOutOfMana, startTimeForOutOfMana, isOutOfMana } = state;
+    if (!Number.isFinite(totalTimeForOutOfMana) || (isOutOfMana && !Number.isFinite(startTimeForOutOfMana))) return null;
+    const duration = totalTimeForOutOfMana + (isOutOfMana ? elapsed - startTimeForOutOfMana : 0);
+    return duration >= 0 && duration <= elapsed ? 100 * duration / elapsed : null;
+}
+
 function memberStats(result, player, hours, economy) {
     const id = player.id;
     const xp = result.experienceGained[id];
@@ -76,6 +105,9 @@ function memberStats(result, player, hours, economy) {
         xp: sum(xp) / hours,
         deaths: (result.deaths[id] ?? 0) / hours,
         hp: player.hp, mp: player.mp,
+        mana: result.manaUsed?.[id] == null ? null : sum(result.manaUsed[id]) / hours,
+        casts: result.abilityCasts ? (result.abilityCasts[id] ?? 0) / hours : null,
+        oom: manaShortagePercent(result, id),
         ...pairs(skills, name => (xp?.[name] ?? 0) / hours),
     };
     if (!result.isLabyrinth && economy) {
@@ -123,7 +155,7 @@ export function change(a, b) {
 
 const metrics = [
     ["dps", 2], ["xp", 0], ["deaths", 2, -1], ["profit", 0], ["cost", 0, -1],
-    ["hp", 0], ["mp", 0], ["teamDps", 2], ["teamDeaths", 2, -1],
+    ["hp", 0], ["mp", 0], ["mana", 0, 0], ["casts", 2, 0], ["oom", 2, -1], ["teamDps", 2], ["teamDeaths", 2, -1],
     ["encounters", 1], ["kills", 1], ["clears", 2], ["wipes", 2, -1],
     ["clearMinutes", 2, -1], ["wave", 0], ["attempts", 1], ["success", 1],
 ];
@@ -131,6 +163,9 @@ const lookup = {
     items: "itemNames", abilities: "abilityNames", equipment_types: "equipmentTypeNames",
     achievements: "achievementNames", house_rooms: "houseRoomNames", talisman_modifiers: "talismanModifierNames",
     actions: "actionNames", monsters: "monsterNames",
+    combat_trigger_dependencies: "combatTriggerDependencyNames",
+    combat_trigger_conditions: "combatTriggerConditionNames",
+    combat_trigger_comparators: "combatTriggerComparatorNames",
 };
 
 function node(tag, text, className) {
@@ -151,6 +186,7 @@ export function createRunHistory({ i18n, combatDetails, economy }) {
     const t = key => i18n.t("common:history." + key);
     const translate = id => {
         const [, group, key] = id.split("/");
+        if (i18n.language?.startsWith("zh") && traditional[id]) return traditional[id];
         if (group === "buff_uniques" && key.startsWith("labyrinth_upgrade_")) {
             const stat = key.slice("labyrinth_upgrade_".length);
             const buff = ({ combat_damage: "damage", experience: "wisdom" })[stat] ?? stat;
@@ -179,7 +215,8 @@ export function createRunHistory({ i18n, combatDetails, economy }) {
 
     function runLabel(run) {
         const place = run.areas.length > 1 ? run.areas.length + " " + t("areas") : zoneLabel(run.areas[0]);
-        return "#" + run.id + "   " + run.time + "  ·  " + place + "  ·  " + run.hours + " h";
+        return "#" + run.id + "   " + run.time + "  ·  " + place + "  ·  " + run.hours + " h"
+            + (run.fixedSeed ? "  ·  " + t("fixed") : "");
     }
 
     function updateCount() {
@@ -246,6 +283,7 @@ export function createRunHistory({ i18n, combatDetails, economy }) {
     }
 
     function keyLabel(key) {
+        if (key === "mana") return i18n.t("common:gear.mana");
         if (key.startsWith("/")) return translate(key);
         if (shrines.includes(key)) return i18n.t("common:guildCombatBuffs." + key);
         if (skills.includes(key)) return i18n.t("skillNames./skills/" + key);
@@ -260,6 +298,18 @@ export function createRunHistory({ i18n, combatDetails, economy }) {
         if (!value.length) return "—";
         if (Array.isArray(value[0])) return value.map(settingLabel).join(" / ");
         return value.map(x => x.startsWith("/") ? translate(x) : x).join(" · ");
+    }
+
+    function settingCell(value) {
+        if (!value?.hrid) return node("td", settingLabel(value));
+        const label = translate(value.hrid) + (value.level == null ? "" : " · Lv." + value.level);
+        const cell = node("td", label);
+        if (value.rules) {
+            const text = value.rules.map(rule => rule.map(part => part.startsWith("/") ? translate(part) : part)
+                .join(" ")).join(" ∧ ");
+            cell.append(node("div", text || i18n.t("common:gear.ready"), "history-sub"));
+        }
+        return cell;
     }
 
     function table(headers) {
@@ -282,8 +332,8 @@ export function createRunHistory({ i18n, combatDetails, economy }) {
             if (b && JSON.stringify(left[key]) === JSON.stringify(right[key])) continue;
             if (!b && (key.startsWith("/achievements/") || !left[key] || left[key].length === 0)) continue;
             const row = body.insertRow();
-            row.append(node("th", keyLabel(key)), node("td", settingLabel(left[key])));
-            if (b) row.append(node("td", settingLabel(right[key])));
+            row.append(node("th", keyLabel(key)), settingCell(left[key]));
+            if (b) row.append(settingCell(right[key]));
         }
         if (!body.rows.length) return null;
         const details = node("details", null, "history-settings-box");
@@ -305,7 +355,7 @@ export function createRunHistory({ i18n, combatDetails, economy }) {
             if (skills.includes(key) && !left[key] && !right[key]) continue;
             const row = body.insertRow();
             row.dataset.metric = key;
-            const suffix = key === "success" ? "%" : "";
+            const suffix = key === "success" || key === "oom" ? "%" : "";
             const display = v => number(v, digits) + (Number.isFinite(v) ? suffix : "");
             row.append(node("th", keyLabel(key) + (skills.includes(key) ? t("skillSuffix") : "")),
                 node("td", display(left[key])));
@@ -320,7 +370,7 @@ export function createRunHistory({ i18n, combatDetails, economy }) {
             const diff = Number(result.diff.toFixed(digits)) || 0;
             delta.textContent = signed(diff, digits) + (suffix ? t("points") : "");
             if (diff !== 0) {
-                delta.className = diff * better > 0 ? "history-up" : "history-down";
+                if (better) delta.className = diff * better > 0 ? "history-up" : "history-down";
                 if (result.percent != null && !suffix) {
                     delta.append(node("small", signed(result.percent, 1) + "%"));
                 }
@@ -336,6 +386,7 @@ export function createRunHistory({ i18n, combatDetails, economy }) {
         controls.append(card("A", a), card("B", b));
         const hint = [];
         if (b) {
+            if (a.run !== b.run) hint.push(t(a.run.fixedSeed && b.run.fixedSeed ? "paired" : "independent"));
             if (JSON.stringify(a.run.market) !== JSON.stringify(b.run.market)) hint.push(t("quoteChange"));
             if (a.area.key !== b.area.key) hint.push(t("differentArea"));
             if (a.member.name !== b.member.name) hint.push(t("differentPlayer"));

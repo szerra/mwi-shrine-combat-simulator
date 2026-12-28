@@ -562,8 +562,14 @@ class CombatSimulator extends EventTarget {
         let combatStartEvent = new _events_combatStartEvent__WEBPACK_IMPORTED_MODULE_4__["default"](0);
         this.eventQueue.addEvent(combatStartEvent);
 
-        while (this.simulationTime < simulationTimeLimit) {
-            let nextEvent = this.eventQueue.getNextEvent();
+        // Include every event at the deadline, never the first one past it.
+        // Extra recovery ticks must not change the damage sample or its divisor.
+        while (true) {
+            const nextEvent = this.eventQueue.getNextEvent();
+            if (!nextEvent || nextEvent.time > simulationTimeLimit) {
+                this.simulationTime = simulationTimeLimit;
+                break;
+            }
             await this.processEvent(nextEvent);
 
             ticks++;
@@ -1274,8 +1280,10 @@ class CombatSimulator extends EventTarget {
                 }
             });
 
+        // Blind prevents a fallback swing, but is not itself an MP shortage.
+        // Only wake an idle unit on MP recovery after a real failed mana check.
+        source.isOutOfMana = source.isBlinded && skipNextAbility;
         if (usedAbility) {
-            source.isOutOfMana = false;
             return;
         }
 
@@ -1292,8 +1300,6 @@ class CombatSimulator extends EventTarget {
                 // console.log("next attack " + ((this.simulationTime + source.combatDetails.combatStats.attackInterval) / 1e9))
             }*/
             this.eventQueue.addEvent(autoAttackEvent);
-        } else {
-            source.isOutOfMana = true;
         }
     }
 
@@ -1320,7 +1326,7 @@ class CombatSimulator extends EventTarget {
             // console.log("Added manapoints:", manapointsAdded);
 
             // when oom check ability trigger
-            if (event.source.isOutOfMana) {
+            if (manapointsAdded > 0 && event.source.isOutOfMana) {
                 let awaitCooldownEvent = new _events_awaitCooldownEvent__WEBPACK_IMPORTED_MODULE_22__["default"](
                     this.simulationTime,
                     event.source
@@ -1404,7 +1410,7 @@ class CombatSimulator extends EventTarget {
             // console.log("Added manapoints:", manapointsAdded);
 
             // when oom check ability trigger
-            if (unit.isOutOfMana) {
+            if (manapointsAdded > 0 && unit.isOutOfMana) {
                 let awaitCooldownEvent = new _events_awaitCooldownEvent__WEBPACK_IMPORTED_MODULE_22__["default"](
                     this.simulationTime,
                     unit
@@ -1587,7 +1593,7 @@ class CombatSimulator extends EventTarget {
                 // console.log("Added manapoints:", manapointsAdded);
 
                 // when oom check ability trigger
-                if (source.isOutOfMana) {
+                if (manapointsAdded > 0 && source.isOutOfMana) {
                     let awaitCooldownEvent = new _events_awaitCooldownEvent__WEBPACK_IMPORTED_MODULE_22__["default"](
                         this.simulationTime,
                         source
@@ -1655,6 +1661,9 @@ class CombatSimulator extends EventTarget {
         // console.log("Casting:", ability);
 
         if (source.isPlayer) {
+            // Count completed casts once, before echo, proc effects and multiple hits.
+            const casts = this.simResult.abilityCasts;
+            casts[source.hrid] = (casts[source.hrid] ?? 0) + 1;
             if (source.abilityManaCosts.has(ability.hrid)) {
                 source.abilityManaCosts.set(ability.hrid, source.abilityManaCosts.get(ability.hrid) + ability.manaCost);
             } else {
@@ -2862,6 +2871,7 @@ class CombatUnit {
     }
 
     clearCCs() {
+        this.isOutOfMana = false;
         this.isStunned = false;
         this.stunExpireTime = null;
         this.isSilenced = false;
@@ -4030,10 +4040,15 @@ __webpack_require__.r(__webpack_exports__);
 
 class EventQueue {
     constructor() {
-        this.minHeap = new heap_js__WEBPACK_IMPORTED_MODULE_0__["default"]((a, b) => a.time - b.time);
+        // Heap order alone is unstable for ties. Extra MP ticks could otherwise
+        // reorder simultaneous attacks and redirect the next random damage roll.
+        this.nextOrder = 0;
+        this.minHeap = new heap_js__WEBPACK_IMPORTED_MODULE_0__["default"]((a, b) =>
+            a.time - b.time || a.queueOrder - b.queueOrder);
     }
 
     addEvent(event) {
+        event.queueOrder = this.nextOrder++;
         this.minHeap.push(event);
     }
 
@@ -4056,7 +4071,8 @@ class EventQueue {
         for (const event of this.minHeap.toArray()) {
             if (event.ability?.isCharged) event.source.isCharged = false;
         }
-        this.minHeap = new heap_js__WEBPACK_IMPORTED_MODULE_0__["default"]((a, b) => a.time - b.time);
+        this.minHeap.clear();
+        this.nextOrder = 0;
     }
 
     clearEventsForUnit(unit) {
@@ -4997,6 +5013,7 @@ class SimResult {
         };
         this.playerRanOutOfManaTime = {};
         this.manaUsed = {};
+        this.abilityCasts = {};
         this.timeSpentAlive = [];
         this.bossSpawns = [];
         this.hitpointsSpent = {};
@@ -5766,7 +5783,32 @@ __webpack_require__.r(__webpack_exports__);
 
 
 
+// Mulberry32. Each paired trial starts a fresh stream, including when a
+// worker is reused. An opt-in manual comparison uses the same first round.
+function roundRandom(round) {
+    let state = Math.imul(round + 1, 0x9e3779b9);
+    return () => {
+        let x = state = (state + 0x6d2b79f5) | 0;
+        x = Math.imul(x ^ (x >>> 15), x | 1);
+        x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+        return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
 onmessage = async function (event) {
+    const { gearRound, seedOffset = 0, fixedSeed } = event.data;
+    const round = Number.isSafeInteger(gearRound) ? gearRound + seedOffset : fixedSeed ? 0 : null;
+    if (round == null) return runSimulation.call(this, event);
+    const previous = Math.random;
+    try {
+        Math.random = roundRandom(round);
+        await runSimulation.call(this, event);
+    } finally {
+        Math.random = previous;
+    }
+};
+
+async function runSimulation(event) {
     switch (event.data.type) {
         case "start_simulation":
             let extraBuffs = [];

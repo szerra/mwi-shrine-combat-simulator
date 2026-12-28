@@ -109,7 +109,7 @@ test("manual and automatic combinations keep every new supply within pouch capac
     for (const trial of [coffee,food]) {
         assert.equal(combine([pouch,trial]),null);
         assert.equal(combine([trial,pouch]),null);
-        assert.deepEqual(shortlist([trial,pouch].map(candidate=>({candidate,gain:1,quote:{cost:0}}))),[trial]);
+        assert.deepEqual(shortlist([trial,pouch].map(candidate=>({candidate,gain:1,verdict:"stable",quote:{cost:0}}))),[trial]);
     }
     const good = combine([coffee,food,{...pouch,capacity:{food:3,drinks:2}}]);
     assert.deepEqual(good.requiresUse,coffee.requiresUse);
@@ -124,8 +124,48 @@ test("conflicting hand changes cannot form a set even when the off-hand was empt
     assert.ok(combine([item("main_hand", "dagger"), off]));
 });
 
+function assessment(key, before, values) {
+    const base = series(key, before, Array(values.length).fill(before));
+    const mean = values.reduce((total, n) => total + n, 0) / values.length;
+    const option = { ...series(key, mean, values), candidate: item("head", "hat"), quote: {cost:1} };
+    return rankRows(base, [option], key)[0];
+}
+
+test("single runs and small or inconsistent gains remain visible but never auto-selected", () => {
+    for (const [values, verdict] of [
+        [[150], "preview"], [[120,120,120], "preview"], [[100,100,100,100,100], "noGain"],
+        [[100.7,100.7,100.7,100.7,100.7], "small"],
+        [[100.1,100.1,100.1,100.1,140], "uncertain"],
+        [[...Array(7).fill(103.8), ...Array(13).fill(99)], "small"],
+        [[110,110,110,110,50], "noGain"],
+    ]) {
+        const row = assessment("dps", 100, values);
+        assert.equal(row.verdict, verdict);
+        assert.deepEqual(shortlist([row]), []);
+    }
+});
+
+test("recommendations check paired thresholds, lower-is-better goals, losses and percentage points", () => {
+    for (const [n, required] of [[5,5], [10,9], [20,15]]) {
+        const option = wins => assessment("dps", 100, [...Array(wins).fill(104), ...Array(n-wins).fill(100)]);
+        assert.equal(option(required-1).verdict, "uncertain");
+        const best = option(required);
+        assert.equal(best.verdict, "stable");
+        assert.deepEqual(shortlist([best]), [best.candidate]);
+    }
+    for (const [key,a,b,expected] of [
+        ["profit",-100,-99,"stable"], ["profit",-100,-99.9,"small"],
+        ["deaths",2,1,"stable"], ["cost",100,101,"noGain"],
+        ["success",20,20.9,"small"], ["success",20,21,"stable"],
+        ["dps",0,0.001,"small"], ["dps",0,1,"stable"],
+    ]) assert.equal(assessment(key,a,Array(5).fill(b)).verdict,expected);
+    const invalid = assessment("dps",100,[120,120,120,120,null]);
+    assert.equal(invalid.verdict, "noData");
+    assert.deepEqual(shortlist([invalid]), []);
+});
+
 test("shortlisting skips conflicts, known level failures, non-gains and sets while respecting cumulative cost", () => {
-    const row = (candidate, cost, gain) => ({ candidate, quote: { cost }, gain });
+    const row = (candidate, cost, gain) => ({ candidate, quote: { cost }, gain, verdict:"stable" });
     const hat = item("head", "hat"), ring = item("ring", "ring"), pouch = item("pouch", "pouch");
     const rows = [
         row(combine([hat, ring]), 5, 12), row({ ...hat, unmet: true }, 1, 11),

@@ -103,7 +103,8 @@ const request = {
 
 function checkCoffee(result) {
     // Reference from recording combatStats on every death before aggregation.
-    // The fight ends with coffee active, but only 2 of the 50 kills had it.
+    // With FIFO ties there are 49 kills. Only the chieftain (1983.995s) and
+    // boomy (2028.662s) died with coffee active, despite the final buff.
     assert.equal(result.dropRateMultiplier.player1, 1.15);
     assert.equal(result.rareFindMultiplier.player1, 1.3);
     const counts = { 1: 0, 1.15: 0 };
@@ -117,7 +118,11 @@ function checkCoffee(result) {
             counts[byPlayer.player1.rate] += count;
         }
     }
-    assert.deepEqual(counts, { 1: 48, 1.15: 2 });
+    assert.deepEqual(counts, { 1: 47, 1.15: 2 });
+    const boosted = Object.entries(result.lootBuckets)
+        .filter(([, groups]) => groups.some(b => b.byPlayer.player1.rate === 1.15))
+        .map(([id]) => id).sort();
+    assert.deepEqual(boosted, ["/monsters/gobo_boomy", "/monsters/gobo_chieftain"]);
 }
 
 test("boss-only Lucky Coffee applies to kills during the buff in single and batch workers", async () => {

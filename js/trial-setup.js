@@ -1,4 +1,4 @@
-import { changeLoadout } from "./gear-analysis.js?v=20261228-2";
+import { changeLoadout } from "./gear-analysis.js?v=20261228-4";
 import { swapGear } from "./gear-candidates.js?v=20261228-2";
 
 const combat = "/action_types/combat";

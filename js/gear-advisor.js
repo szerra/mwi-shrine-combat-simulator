@@ -1,16 +1,17 @@
 import traditional from "./gear-zh.js?v=20261228-1";
-import { changePlayer, describeSetup } from "./trial-setup.js?v=20261228-2";
+import { changePlayer, describeSetup } from "./trial-setup.js?v=20261228-4";
 import { skillTrials } from "./rotation-candidates.js?v=20261228-1";
 import { supplyTrials } from "./supply-candidates.js?v=20261228-2";
 import { crateTrials } from "./crate-candidates.js?v=20261228-2";
 import { GEAR_SLOTS, listGear, withOffhand } from "./gear-candidates.js?v=20261228-2";
-import { runGear } from "./gear-runner.js?v=20261228-2";
-import { skills, metricsFor, lowerBetter, combine, shortlist, diff, rankRows, payback, toCSV } from "./gear-analysis.js?v=20261228-2";
+import { runGear } from "./gear-runner.js?v=20261228-4";
+import { skills, metricsFor, lowerBetter, combine, shortlist, diff, rankRows, payback, toCSV } from "./gear-analysis.js?v=20261228-4";
 
 const el = id => document.getElementById(id);
 const HOUR = 3.6e12;
 const fmt = (n, d = 2) => Number.isFinite(n) ? n.toLocaleString("en-US", { maximumFractionDigits: d }) : "—";
 const digits = k => ["hp", "mp", "cost", "profit", "xp", ...skills].includes(k) ? 0 : 3;
+const percentage = key => key === "success" || key === "oom";
 const signed = (n, d = 2) => (n > 0 ? "+" : "") + fmt(n, d);
 function compact(n) {
     if (!Number.isFinite(n)) return "—";
@@ -93,7 +94,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
     };
     const skill = key => translate("/skills/"+key);
     const metric = k => ["mana","restored"].includes(k) ? t(k) : skills.includes(k) ? skill(k) + " " + h("skillSuffix") : h(k);
-    const metrics = () => [...metricsFor(mode),"mana","restored"];
+    const metrics = () => [...metricsFor(mode),"mana","casts","oom","restored"];
     const name = id => el(id + "-tab")?.textContent.trim() || id;
     const equipment = piece => piece ? translate(piece.hrid) + " +" + piece.enhancementLevel : t("empty");
     const slotLabel = c => t(c.setup?.[c.slot + "Crate"] ? c.slot + "Crate" : c.slot);
@@ -115,7 +116,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
     const swap = (p,c) => changePlayer(p,c,items);
     const twoHand = () => !!target().equipment["/equipment_types/two_hand"];
     const options = { slot:"all", level:"same", style:"same", wearable:true, includeEnhance:true };
-    const filters = { hours: 6, rounds: 3, offhand:"", search:"", total:"" };
+    const filters = { hours: 6, rounds: 5, offhand:"", search:"", total:"" };
     let request, batch, playerId, mode, context, signature, report, view, controller, undo, available = [];
     let chosen = new Set(), results = empty();
     const target = () => request.players.find(p => p.hrid === playerId);
@@ -413,27 +414,22 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
         if (!value) return "—";
         const n = value.delta;
         const d = Math.abs(n)>0 && Math.abs(n)<1 ? 3 : digits(key);
-        if (key === "success") return signed(n,d)+" "+t("points");
+        if (percentage(key)) return signed(n,d)+" "+t("points");
         return abbreviated && Math.abs(n)>=1000 ? (n>0?"+":"")+compact(n) : signed(n,d);
     }
     function deltaNode(key, stats, abbreviated=false) {
         const before = report.base.stats[key], after = stats[key];
         const value = diff(before, after);
         const text = deltaText(key,before,after,abbreviated);
-        const cls = value ? tone(value.delta * (lowerBetter.has(key)?-1:1)) : "";
+        const cls = value && !["mana","casts"].includes(key) ? tone(value.delta * (lowerBetter.has(key)?-1:1)) : "";
         const result = node("strong",cls,text);
         result.title = fmt(before,digits(key))+" → "+fmt(after,digits(key));
-        if (abbreviated && Number.isFinite(value?.percent) && key !== "success")
+        if (abbreviated && Number.isFinite(value?.percent) && !percentage(key))
             result.append(node("small","ga-percent",signed(value.percent)+"%"));
         return result;
     }
     function advice(row) {
-        const c = row.candidate;
-        if (c.unmet) return t("unmet");
-        if (c.unknownTotal) return t("unknown");
-        if (row.gain == null) return "—";
-        if (report.rounds<2) return t("single");
-        return row.wins+" / "+report.rounds;
+        return row.wins == null ? "—" : row.wins+" / "+report.rounds;
     }
     function selectedRows() {
         return report.rows.filter(r=>results.selected.has(r.candidate.key));
@@ -455,6 +451,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
         const goal = select("gearGoal",metricsFor(mode).map(k=>[k,metric(k)]),results.goal,k=>{
             results.goal=k;
             results.drawer=null;
+            message();
             renderRows();
         });
         const toolbar = div("ga-controls",
@@ -480,7 +477,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
         const goal = results.goal, all = ranked();
         const shown = all.filter(r=>matches(r.candidate,results.search));
         if (!shown.length) results.drawer=null;
-        const top = shown.find(r=>r.gain>0 && !r.candidate.unmet);
+        const top = shown.find(r=>r.verdict==="stable" && !r.candidate.unmet);
         const leader = top ?? shown[0];
         const header = content.querySelector(".ga-summary");
         const box = content.querySelector(".ga-list");
@@ -491,7 +488,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
             return;
         }
         const before = report.base.stats[goal];
-        const fallback = leader.gain == null ? t("missing") : t("keep");
+        const fallback = leader.gain == null ? t("missing") : report.rounds < 5 ? t("previewHint") : t("keep");
         const summary = div("ga-winner",sub(top ? t("recommend")+" · "+slotLabel(top.candidate) : t("base")),
             node("strong","",top ? (top.candidate.parts ? titleFor(top.candidate) : top.candidate.setup ? titleFor(top.candidate) : description(top.candidate)) : fallback));
         const unit = goal==="success"?"%":"";
@@ -500,7 +497,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
             header.append(div("",sub(t("after")),node("b","",fmt(top.stats[goal],digits(goal))+unit)),
                 div("",sub(t("delta")),deltaNode(goal,top.stats,true)),
                 div("",sub(t("wins")),node("b","",advice(top))));
-            if (top.wins < report.rounds && report.rounds>1) summary.append(sub(t("uncertain")));
+            if (top.candidate.unknownTotal) summary.append(sub(t("unknown")));
         }
         const keys = [...new Set([goal,"dps",mode==="maze"?"success":"profit","xp","deaths",
             mode==="dungeon"?"clears":mode==="maze"?"attempts":"teamDps"])];
@@ -522,7 +519,8 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
             const title = button("",titleFor(c),()=>toggleDetail(tr,r),"ga-link",t("detail"));
             title.setAttribute("aria-expanded","false");
             const subtitle = c.parts ? t("combo")+" × "+c.parts.length : slotLabel(c)+" · "+pieces(c,"before");
-            const card = div("ga-swap",sub((index+1)+" · "+subtitle),title);
+            const note = c.unmet ? t("unmet") : t(r.verdict) + (c.unknownTotal ? " · "+t("unknown") : "");
+            const card = div("ga-swap",sub((index+1)+" · "+subtitle),title,sub(note));
             const value = node("span","",c.changes.length ? compact(r.quote.cost) : "—");
             value.title = fmt(r.quote.cost,0);
             const tr = row(body,box,card,...keys.map(k=>deltaNode(k,r.stats,true)),advice(r),...(showGear?[value]:[]));
@@ -541,6 +539,8 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
         const test = selectedRows().map(r=>r.candidate);
         const auto = button("gearAuto",t("auto"),()=>{
             const best = shortlist(ranked().filter(r=>matches(r.candidate,results.search)),currentBudget());
+            if (!best.length) return message(t(report.rounds < 5 ? "previewHint" : "keep"));
+            message();
             results.selected = new Set(best.map(c=>c.key));
             results.drawer=null;
             renderRows();
@@ -610,10 +610,10 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
         const stats = table([t("metric"),t("before"),t("after"),t("delta"),t("gain")]);
         for (const k of metrics()) {
             const a = report.base.stats[k], b = r.stats[k], pct = diff(a,b)?.percent;
-            const unit = k==="success" ? "%" : "";
+            const unit = percentage(k) ? "%" : "";
             const text = n=>Number.isFinite(n)?fmt(n,digits(k))+unit:"—";
             row(stats.body,metric(k),text(a),text(b),deltaNode(k,r.stats),
-                Number.isFinite(pct) && k!=="success" ? signed(pct)+"%" : "—");
+                Number.isFinite(pct) && !percentage(k) ? signed(pct)+"%" : "—");
         }
         const range = r.range ? t("range")+" · "+metric(results.goal)+"  "+
             r.range.map(v=>signed(v,3)).join(" ～ ")+"  ·  "+t("wins")+" "+r.wins+"/"+report.rounds : "";
@@ -677,15 +677,15 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
     function exportReport() {
         const cols = metrics();
         const records = [[t("member"),t("settings"),t("hours"),t("rounds"),t("slot"),t("before"),t("item"),
-            t("buy"),t("sell"),t("net"),t("payback")+" (h)",metric(results.goal)+" · "+t("wins"),t("need"),
+            t("buy"),t("sell"),t("net"),t("payback")+" (h)",metric(results.goal)+" · "+t("wins"),t("verdict"),t("need"),
             ...cols.flatMap(k=>[t("base")+" "+metric(k),t("after")+" "+metric(k),t("delta")+" "+metric(k),t("gain")+" % "+metric(k)])]];
         for (const r of ranked().filter(r=>matches(r.candidate,results.search))) {
             const c = r.candidate;
             records.push([name(report.id),context,report.hours,report.rounds,slotLabel(c),pieces(c,"before",true),pieces(c,"after",true),
-                r.quote.cost,r.quote.resale,r.quote.net,payback(report.base,r),r.wins,requirement(c).textContent,
+                r.quote.cost,r.quote.resale,r.quote.net,payback(report.base,r),r.wins,c.unmet?t("unmet"):t(r.verdict),requirement(c).textContent,
                 ...cols.flatMap(k=>{
                     const a = report.base.stats[k],b = r.stats[k],change = diff(a,b);
-                    return [a,b,change?.delta,k==="success"?null:change?.percent];
+                    return [a,b,change?.delta,percentage(k)?null:change?.percent];
                 })]);
         }
         const link = node("a");

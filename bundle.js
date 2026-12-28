@@ -5711,7 +5711,8 @@ function initSimulationControls() {
     });
 }
 
-function startSimulation(selectedPlayers) {
+// Materialize the same player DTOs for the ordinary simulator and gear trials.
+function prepareSimulation(selectedPlayers, forGear = false) {
     let simLabyrinthToggle = document.getElementById("simLabyrinthToggle");
     let simAllLabyrinthsToggle = document.getElementById("simAllLabyrinthsToggle");
 
@@ -5754,6 +5755,17 @@ function startSimulation(selectedPlayers) {
             if (!simLabyrinthToggle.checked && !simAllLabyrinthsToggle.checked) {
                 // Labyrinth upgrade buffs only apply in labyrinth simulations
                 simPlayer.labyrinthUpgrades = {};
+                if (forGear) {
+                    // A larger pouch can unlock greyed-out supplies already in the form.
+                    const configured = hrid => hrid ? new _combatsimulator_consumable_js__WEBPACK_IMPORTED_MODULE_9__["default"](hrid, triggerMap[hrid]) : null;
+                    simPlayer.configuredFood = main_food.map(configured);
+                    simPlayer.configuredDrinks = main_drinks.map(configured);
+                }
+            } else {
+                // Labyrinth supplies come from party crates. The editor reuses
+                // a player object which may still contain the last zone's food.
+                simPlayer.food = [];
+                simPlayer.drinks = [];
             }
             playersToSim.push(simPlayer);
         }
@@ -5795,8 +5807,6 @@ function startSimulation(selectedPlayers) {
     let roomLevelInput = document.getElementById("inputRoomLevel");
     let simulationTimeInput = document.getElementById("inputSimulationTime");
     let simulationTimeLimit = Number(simulationTimeInput.value) * ONE_HOUR;
-    buttonStopSimulation.style.display = 'block';
-
     let crates = [];
     Object.keys(LabyrinthSupplyItems).forEach((categoryKey, index) => {
         const categorySelect = document.getElementById('select'+categoryKey);
@@ -5805,31 +5815,34 @@ function startSimulation(selectedPlayers) {
         if (categorySelect.value !== "") crates.push(categorySelect.value);
     });
 
-    if (!simAllZonesToggle.checked && !simAllSoloToggle.checked && !simAllLabyrinthsToggle.checked) {
-        let simZone = null;
-        let simLabyrinth = null;
-        if (simLabyrinthToggle.checked) {
-            let labyrinthHrid = labyrinthSelect.value;
-            let roomLevel = Number(roomLevelInput.value);
-            simLabyrinth = { labyrinthHrid: labyrinthHrid, roomLevel: roomLevel, crates: crates };
-        } else {
-            let zoneHrid = zoneSelect.value;
-            let difficultyTier = Number(difficultySelect.value);
-            if (simDungeonToggle.checked) {
-                zoneHrid = dungeonSelect.value;
-            }
-            simZone = { zoneHrid: zoneHrid, difficultyTier: difficultyTier };
+    let simZone = null;
+    let simLabyrinth = null;
+    if (simLabyrinthToggle.checked) {
+        let labyrinthHrid = labyrinthSelect.value;
+        let roomLevel = Number(roomLevelInput.value);
+        simLabyrinth = { labyrinthHrid: labyrinthHrid, roomLevel: roomLevel, crates: crates };
+    } else {
+        let zoneHrid = zoneSelect.value;
+        let difficultyTier = Number(difficultySelect.value);
+        if (simDungeonToggle.checked) {
+            zoneHrid = dungeonSelect.value;
         }
+        simZone = { zoneHrid: zoneHrid, difficultyTier: difficultyTier };
+    }
 
-        let workerMessage = {
-            type: "start_simulation",
-            workerId: Math.floor(Math.random() * 1e9).toString(),
-            players: playersToSim,
-            zone: simZone,
-            labyrinth: simLabyrinth,
-            simulationTimeLimit: simulationTimeLimit,
-            extra : extra
-        };
+    const singleRequest = {
+        type: "start_simulation", players: playersToSim, zone: simZone, labyrinth: simLabyrinth,
+        simulationTimeLimit, extra,
+    };
+    return { singleRequest, crates, simAllZonesToggle, simAllSoloToggle, simAllLabyrinthsToggle };
+}
+
+function startSimulation(selectedPlayers) {
+    const { singleRequest, crates, simAllZonesToggle, simAllSoloToggle, simAllLabyrinthsToggle } = prepareSimulation(selectedPlayers);
+    const { players: playersToSim, simulationTimeLimit, extra } = singleRequest;
+    buttonStopSimulation.style.display = "block";
+    if (!simAllZonesToggle.checked && !simAllSoloToggle.checked && !simAllLabyrinthsToggle.checked) {
+        let workerMessage = { ...singleRequest, workerId: Math.floor(Math.random() * 1e9).toString() };
         simStartTime = Date.now();
         if (!worker) {
             worker = new Worker(new URL(/* worker import */ __webpack_require__.p + __webpack_require__.u("src_multiWorker_js-_004d3"), __webpack_require__.b));
@@ -7370,6 +7383,61 @@ initDungeons();
 initLabyrinth();
 initTriggerModal();
 initSimulationControls();
+initGearAdvisor({
+    i18n: i18next, items: _combatsimulator_data_itemDetailMap_json__WEBPACK_IMPORTED_MODULE_3__,
+    economyPanel, combatDetails: getPermanentCombatDetails,
+    abilities: _combatsimulator_data_abilityDetailMap_json__WEBPACK_IMPORTED_MODULE_2__,
+    makeConsumable: (id, triggers) => new _combatsimulator_consumable_js__WEBPACK_IMPORTED_MODULE_9__["default"](id, triggers),
+    capture() {
+        const ids = [...document.querySelectorAll(".player-checkbox:checked")].map(box => Number(box.id.slice(6)));
+        if (!ids.length) ids.push(Number(currentPlayerTabId));
+        updateState();
+        savePreviousPlayer(currentPlayerTabId);
+        const { singleRequest, simAllZonesToggle, simAllSoloToggle, simAllLabyrinthsToggle } = prepareSimulation(ids, true);
+        const batch = simAllZonesToggle.checked || simAllSoloToggle.checked || simAllLabyrinthsToggle.checked;
+        return { request: structuredClone(singleRequest), active: "player" + currentPlayerTabId, batch };
+    },
+    // Only touch the simulator. A single undo restores changed fields and
+    // refuses to overwrite subsequent edits to that character.
+    apply(id, candidate, original, restore) {
+        updateState();
+        savePreviousPlayer(currentPlayerTabId);
+        const index = id.slice(6);
+        function syncProfile() {
+            // Visiting a tab normalizes imported skill levels and fills missing
+            // default triggers. Compare undo snapshots in that same format.
+            updateNextPlayer(index);
+            updateState();
+            savePreviousPlayer(index);
+            if (String(currentPlayerTabId) !== index) {
+                updateNextPlayer(currentPlayerTabId);
+                updateState();
+            }
+            updateUI();
+        }
+        syncProfile();
+        const profile = JSON.parse(playerDataMap[index]);
+        const inputs = {foodCrate: document.getElementById("selectFoodCrates"), coffeeCrate: document.getElementById("selectCoffeeCrates")};
+        const fields = ["abilities", "food", "drinks", "triggerMap"];
+        const state = () => ({
+            ...Object.fromEntries(fields.map(k=>[k,profile[k]])), equipment:profile.player.equipment,
+            ...Object.fromEntries(Object.entries(inputs).filter(([k])=>k in (candidate.setup ?? {})).map(([k,input])=>[k,input.value])),
+        });
+        const before = state();
+        if (restore && JSON.stringify(before) !== restore.expected) return null;
+        const edits = restore ? restore.before : editProfile(profile, candidate, original);
+        if (!edits) return null;
+        profile.player.equipment = restore ? edits.equipment : edits.player.equipment;
+        for (const field of fields) profile[field] = edits[field];
+        const crates = restore ? edits : candidate.setup ?? {};
+        for (const [k,input] of Object.entries(inputs)) if (k in crates) input.value = crates[k];
+        playerDataMap[index] = JSON.stringify(profile);
+        syncProfile();
+        const saved = JSON.parse(playerDataMap[index]);
+        Object.assign(profile,saved);
+        return {before, expected:JSON.stringify(state())};
+    },
+});
 initEquipmentSetsModal();
 initErrorHandling();
 initImportExportModal();
@@ -7386,6 +7454,8 @@ updateUI();
 
 // Keep the Webpack bootstrap independently loadable by the data verification tests.
 import { createRunHistory } from "./js/simulation-history.js?v=20261227-1";
-import { createEconomyPanel } from "./js/economy-panel.js?v=20261227-1";
+import { createEconomyPanel } from "./js/economy-panel.js?v=20261228-1";
+import { initGearAdvisor } from "./js/gear-advisor.js?v=20261228-1";
+import { editProfile } from "./js/trial-setup.js?v=20261228-1";
 import { dungeonRewardRates } from "./js/dungeon-economy.js?v=20261227-1";
 import { levelPenalty } from "./js/simulation-economy.js?v=20261227-1";

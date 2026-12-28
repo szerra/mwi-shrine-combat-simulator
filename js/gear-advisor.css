@@ -1,0 +1,189 @@
+#buttonGearAdvisor {
+    --bs-btn-color: #006755;
+    --bs-btn-bg: #e9f8f3;
+    --bs-btn-border-color: #99daca;
+    --bs-btn-hover-bg: #d5f2e9;
+    --bs-btn-hover-color: #065f50;
+}
+.dark-mode #buttonGearAdvisor { --bs-btn-bg: #16433f; --bs-btn-color: #93ebcf; --bs-btn-border-color: #3a887c; }
+#gearAdvisor {
+    --bg: #fff;
+    --ink: #17283d;
+    --muted: #54677e;
+    --line: #d9e3ed;
+    --soft: #f5f8fb;
+    --tint: #e7f6f3;
+    --accent: #006956;
+    --loss: #b93735;
+    --warn: #9b5108;
+    --link: #185eab;
+    --bs-modal-header-border-color: var(--line);
+    --bs-modal-footer-border-color: var(--line);
+    color: var(--ink);
+    font-size: .91rem;
+    font-variant-numeric: tabular-nums;
+}
+.dark-mode #gearAdvisor {
+    --bg: #202b39;
+    --ink: #f1f6fc;
+    --muted: #b0c0d4;
+    --line: #425267;
+    --soft: #273547;
+    --tint: #193f3e;
+    --accent: #75ead0;
+    --loss: #ff9e98;
+    --warn: #ffc479;
+    --link: #9acaff;
+    color-scheme: dark;
+}
+#gearAdvisor .modal-content { background: var(--bg); border: 1px solid var(--line); }
+.dark-mode #gearAdvisor .btn-close { filter: invert(1); }
+#gearAdvisor .modal-dialog { max-width: min(1390px,96vw); }
+#gearAdvisor .modal-header { gap: 1rem; padding: .95rem 1.2rem; }
+#gearAdvisor .modal-title { font-size: 1.17rem; font-weight: 700; }
+#gearAdvisor .modal-footer { gap: .5rem; padding: .75rem 1.15rem; }
+#gearAdvisor .modal-footer > * { margin: 0; }
+#gearAdvisor .modal-body { overflow: auto; }
+#gearAdvisor .form-select, #gearAdvisor .form-control {
+    background-color: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: .38rem;
+    color: var(--ink);
+    min-height: 35px;
+}
+#gearAdvisor input::placeholder { color: var(--muted); }
+#gearAdvisor input[type="checkbox"] { flex: none; margin: 0; width: 1rem; height: 1rem; cursor: pointer; }
+#gearAdvisor input:checked { background-color: #087a67; border-color: #087a67; }
+#gearContext { border-left: 1px solid var(--line); padding-left: 1rem; flex: 1; overflow-wrap: anywhere; }
+#gearMessage { background: var(--tint); padding: .65rem 1rem; color: var(--accent); font-weight: 600; }
+#gearMessage.ga-warning { color: var(--warn); background: var(--soft); }
+.ga-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    min-height: 35px;
+    padding: .35rem .8rem;
+    font-weight: 600;
+    border-radius: .4rem;
+    font-size: .88rem;
+    white-space: nowrap;
+}
+.ga-button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.ga-button:disabled { opacity: .48; cursor: not-allowed; }
+.ga-button.ga-primary { background: #087563; border-color: #087563; color: white; padding-inline: 1.1rem; }
+.ga-button.ga-primary:hover:not(:disabled) { background: #005748; color: white; }
+.ga-stop { color: var(--loss); }
+.ga-layout { display: grid; grid-template-columns: 245px minmax(0,1fr); }
+.ga-filters { background: var(--soft); border-right: 1px solid var(--line); padding: 1.1rem; display: grid; gap: .8rem; align-content: start; grid-template-columns: minmax(0,1fr); }
+.ga-field { display: flex; flex-direction: column; gap: .28rem; min-width: 0; }
+.ga-field > span { font-size: .79rem; font-weight: 600; color: var(--muted); }
+.ga-check { display:flex; gap: .48rem; align-items: center; cursor: pointer; }
+.ga-time { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.ga-catalog, .ga-report { padding: 1.1rem 1.2rem; min-width: 0; }
+.ga-catalog h6 { font-weight: 700; margin-bottom: .2rem; }
+.ga-sub { display: block; font-size: .8rem; line-height: 1.5; color: var(--muted); }
+.ga-controls, .ga-tools { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; }
+.ga-catalog .ga-tools { margin: .95rem 0 .65rem; }
+.ga-grow, #gearAdvisor input[type="search"] { flex: 1 1 120px; min-width: 0; }
+.ga-catalog > .ga-sub:last-child { margin-top: .6rem; }
+.ga-scroll { overflow: auto; scrollbar-width: thin; }
+.ga-catalog > .ga-scroll, .ga-list { max-height: clamp(18rem, 53vh, 650px); border: 1px solid var(--line); border-radius: .48rem; }
+.ga-grid { width: 100%; font-size: .87rem; border-collapse: separate; border-spacing: 0; }
+.ga-grid :is(td,th) { padding: .6rem .7rem; text-align: left; vertical-align: middle; }
+.ga-grid th { position: sticky; top: 0; z-index: 1; font-size: .8rem; color: var(--muted); background: var(--soft); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.ga-grid tr:not(:first-child)>td { border-top: 1px solid var(--line); }
+:is(.ga-ranking,.ga-options)>tbody>tr:not(.ga-detail) { cursor: pointer; }
+.ga-options td:nth-child(2) { white-space: nowrap; }
+.ga-options td:nth-child(3) { color: var(--muted); }
+.ga-options td:nth-child(4) { min-width: 9rem; }
+.ga-grid .ga-chosen { background: color-mix(in srgb, var(--tint) 55%, var(--bg)); }
+.ga-grid.ga-options .ga-chosen td:nth-child(4), .ga-plus { color: var(--accent); }
+.ga-minus { color: var(--loss); }
+.ga-req { font-size: .79rem; color: var(--muted); }
+.ga-caution { color: var(--warn); }
+.ga-options tr:hover, .ga-ranking>tbody>tr:not(.ga-detail):hover, .ga-ranking .ga-set { background: var(--tint); }
+.ga-controls { align-items: end; }
+.ga-controls .ga-field { flex: 0 1 12rem; }
+.ga-controls .ga-field:nth-child(3) { flex-basis: 8rem; }
+.ga-controls #gearFilter { max-width: 15rem; }
+.ga-summary, .ga-prices { display: flex; align-items:center; flex-wrap:wrap; gap: .8rem 1.5rem; padding: .9rem 1rem; }
+.ga-summary { background: var(--tint); border-radius: .5rem; margin: 1rem 0 .65rem; }
+.ga-summary .ga-winner { flex: 1 1 34%; font-size: 1rem; }
+.ga-summary .ga-winner small:first-child { color: var(--accent); font-weight: 600; }
+.ga-summary > div:not(.ga-winner) { text-align: right; font-size: 1.05rem; }
+.ga-sort, .ga-link { border: 0; padding: 0; background: none; color: var(--link); font-weight: 600; text-align: left; }
+.ga-sort { color: inherit; }
+.ga-sort.ga-active, .ga-sort:hover { color: var(--accent); }
+.ga-sort.ga-active::after { content: ' ▾'; }
+.ga-link:hover { text-decoration: underline; }
+.ga-link[aria-expanded="true"]::after { content: ' ▴'; }
+.ga-swap { min-width: 10rem; max-width: 19rem; }
+.ga-percent { display: block; font-weight: 400; font-size: .78rem; }
+.ga-ranking>tbody>tr>td:nth-child(n+3), .ga-ranking>thead th:nth-child(n+3),
+.ga-breakdown .ga-grid :is(td,th):nth-child(n+2) { white-space: nowrap; text-align: right; }
+.ga-rowhelp, .ga-notes { color: var(--muted); font-size: .8rem; margin: .5rem 0; }
+.ga-notes { margin-bottom: 0; }
+.ga-detail>td { padding: 0; border-left: 3px solid var(--accent); }
+.ga-data { position: sticky; left: 0; width: min(100%, calc(96vw - 3rem)); padding: 1rem; background: var(--soft); }
+.ga-breakdown { display: grid; grid-template-columns: 1.05fr 1fr; gap: .9rem; margin-top: .65rem; align-items: start; }
+.ga-breakdown .ga-scroll { background: var(--bg); border-radius: .4rem; border: 1px solid var(--line); }
+.ga-breakdown .ga-grid { font-size: .81rem; }
+.ga-breakdown .ga-grid :is(td,th) { padding: .45rem .48rem; }
+.ga-breakdown small { padding: .65rem; }
+.ga-prices { padding: .8rem 0; }
+.ga-progress, .ga-empty { text-align: center; margin: auto; padding: 3rem 1rem; }
+.ga-progress { max-width: 660px; }
+.ga-progress progress { width: 100%; accent-color: #078572; }
+.ga-live { margin: 1.1rem 0; min-height: 9rem; }
+.ga-live > div { display: flex; gap: .6rem; justify-content: space-between; text-align:left; padding: .38rem; }
+.ga-live > div:first-child { background: var(--tint); }
+.ga-count { font-size: .85rem; color: var(--muted); }
+@media (max-width:1050px) {
+    .ga-breakdown { grid-template-columns: minmax(0,1fr); }
+    .ga-layout { grid-template-columns: 205px minmax(0,1fr); }
+    .ga-tools, .ga-controls { gap: .4rem; }
+    .ga-button { padding-inline: .55rem; }
+    .ga-grid :is(td,th) { padding: .55rem .45rem; }
+}
+@media (max-width:767.98px) {
+    #gearAdvisor .modal-dialog { max-width: 100vw; }
+    #gearAdvisor .modal-header, #gearAdvisor .modal-footer { padding: .6rem .72rem; flex-wrap: wrap; gap: .4rem; }
+    #gearAdvisor .modal-title { font-size: 1.05rem; flex: 1; }
+    #gearContext { flex: 1 0 100%; order: 5; border: 0; padding: 0; font-size: .8rem; }
+    #gearContext small { display: inline; margin-left: .5rem; }
+    .ga-layout { display: block; }
+    .ga-filters { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .55rem; border: 0; }
+    .ga-filters > .ga-sub { grid-column: 1/-1; }
+    .ga-filters, .ga-catalog, .ga-report { padding: .8rem; }
+    .ga-filters .ga-check, .ga-button { font-size: .81rem; }
+    .ga-catalog .ga-tools input, .ga-controls .ga-grow { flex-basis: 100% !important; }
+    .ga-controls .ga-field { flex: 1 0 45%; }
+    .ga-summary { gap: .55rem 1rem; }
+    .ga-summary .ga-winner { flex-basis: 100%; }
+    .ga-summary > div:not(.ga-winner) { font-size: .88rem; text-align: left; }
+    .ga-grid { font-size: .79rem; }
+    .ga-options td:nth-child(3) { min-width: 7.2rem; }
+    .ga-data { width: calc(100vw - 2.3rem); padding: .6rem; }
+    .ga-options :is(td,th):nth-child(5) { min-width: 8.5rem; }
+    .ga-time { grid-column: 1/-1; }
+    .ga-swap { min-width: 8rem; }
+}
+
+.ga-scope { display: flex; align-items: center; flex-wrap: wrap; gap: .8rem 1.4rem; padding: .7rem 1.2rem; border-bottom: 1px solid var(--line); }
+.ga-scope b { font-size: .84rem; color: var(--muted); }
+.ga-scope label:has(:checked) { color: var(--accent); font-weight: 600; }
+.ga-timing { background: var(--bg); margin: .8rem 0; border: 1px solid var(--line); }
+.ga-options td:nth-child(n+3) { max-width: 24rem; overflow-wrap: anywhere; }
+.ga-options td:nth-child(5) { min-width: 7rem; }
+.ga-ranking .ga-swap { max-width: 25rem; }
+.ga-summary .ga-winner { overflow-wrap: anywhere; }
+@media(max-width:767.98px){
+    .ga-scope { padding: .65rem .85rem; gap:.6rem; }
+    .ga-scope b { display:none; }
+    .ga-scope label { font-size:.81rem; }
+    .ga-options td:nth-child(3) { min-width:9rem; }
+    .ga-options td:nth-child(4) { min-width:10rem; }
+}

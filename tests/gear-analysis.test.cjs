@@ -1,0 +1,156 @@
+const { before, test } = require("node:test");
+const assert = require("node:assert/strict");
+
+let metricsFor, diff, compare, rankRows, payback, combine, shortlist, changeLoadout, toCSV;
+before(async () => {
+    ({ metricsFor, diff, compare, rankRows, payback, combine, shortlist, changeLoadout, toCSV } =
+        await import("../js/gear-analysis.js"));
+});
+
+const gear = (name, level = 0) => ({ hrid: "/items/" + name, enhancementLevel: level });
+const change = (slot, before, after) => ({ slot, before, after });
+const item = (slot, key) => ({
+    key, slot, changes: [change(slot, null, gear(key))], requirements: [],
+});
+const series = (key, value, samples) => ({
+    stats: { [key]: value }, samples: samples.map(n => ({ [key]: n })),
+});
+const sword = gear("sword", 8), shield = gear("shield", 6), staff = gear("staff", 9);
+const switchToStaff = {
+    key: "staff", slot: "weapon", requirements: [],
+    changes: [change("two_hand", null, staff), change("main_hand", sword, null), change("off_hand", shield, null)],
+};
+
+test("only presents metrics applicable to the chosen combat mode", () => {
+    const regular = metricsFor("zone"), dungeon = metricsFor("dungeon"), maze = metricsFor("maze");
+    for (const list of [regular, dungeon, maze]) {
+        for (const name of ["dps", "teamDps", "xp", "deaths", "teamDeaths", "hp", "mp", "magic"]) {
+            assert.ok(list.includes(name));
+        }
+        assert.equal(new Set(list).size, list.length);
+    }
+    assert.ok(regular.includes("kills") && !regular.includes("clears"));
+    assert.ok(dungeon.includes("profit") && dungeon.includes("clearMinutes") && !dungeon.includes("kills"));
+    assert.ok(maze.includes("success") && maze.includes("attempts"));
+    assert.ok(!maze.includes("profit") && !maze.includes("cost") && !maze.includes("wave"));
+});
+
+test("signed deltas preserve precision and suppress invalid percentages", () => {
+    assert.deepEqual(diff(2, 2.125), { delta: 0.125, percent: 6.25 });
+    assert.deepEqual(diff(80, 60), { delta: -20, percent: -25 });
+    assert.deepEqual(diff(-40, -20), { delta: 20, percent: null });
+    assert.deepEqual(diff(0, 0), { delta: 0, percent: null });
+    for (const value of [undefined, null, NaN, Infinity]) {
+        assert.equal(diff(value, 1), null);
+        assert.equal(diff(1, value), null);
+    }
+});
+
+test("paired rounds count only strict improvements and retain signed ranges for lower-is-better metrics", () => {
+    for (const key of ["deaths", "teamDeaths", "cost", "wipes", "clearMinutes"]) {
+        const base = series(key, 5, [7, 3, 8, 2]);
+        const row = series(key, 4, [3, 3, 7, 3]);
+        assert.deepEqual(compare(base, row, key), { gain: 1, wins: 2, range: [-4, 1] });
+    }
+    const base = series("dps", 50, [25, 75]);
+    assert.deepEqual(compare(base, series("dps", 51, [31, 71]), "dps"), { gain: 1, wins: 1, range: [-4, 6] });
+    for (const samples of [[], [51], [null, 71]]) {
+        assert.deepEqual(compare(base, series("dps", 51, samples), "dps"), { gain: 1, wins: null, range: null });
+    }
+    assert.deepEqual(compare(base, series("dps", null, []), "dps"), { gain: null, wins: null, range: null });
+});
+
+test("ranks by unrounded gain, wins, then stable key, and budgets by cash needed before resale", () => {
+    const base = series("dps", 100, [100, 100]);
+    const row = (key, value, samples, cost) => ({
+        candidate: item("head", key), ...series("dps", value, samples), quote: { cost, net: 1 },
+    });
+    const rows = [
+        row("unstable", 105, [99, 111], 30), row("b", 105, [104, 106], 20),
+        row("unknown", null, [], 5), row("a", 105, [105, 105], null),
+        row("loss", 90, [80, 100], 0), row("precise", 105.0001, [99, 111.0002], 50),
+    ];
+    const original = structuredClone(rows);
+    const keys = budget => rankRows(base, rows, "dps", budget).map(r => r.candidate.key);
+    assert.deepEqual(keys(), ["precise", "a", "b", "unstable", "loss", "unknown"]);
+    assert.deepEqual(keys(20), ["b", "loss", "unknown"]);
+    assert.deepEqual(keys(0), ["loss"]);
+    assert.deepEqual(rows, original);
+});
+
+test("payback in hours uses the net cost and requires a positive hourly gain", () => {
+    const hours = (net, profit) => payback({ stats: { profit: -20 } }, { quote: { net }, stats: { profit } });
+    assert.equal(hours(250, 80), 2.5);
+    assert.equal(hours(-10, 10), 0);
+    assert.equal(hours(null, 80), null);
+    for (const profit of [-20, -100, null]) assert.equal(hours(250, profit), null);
+});
+
+test("combinations preserve requirements, disabled slots and an order-independent identity", () => {
+    const belt = { ...item("belt", "belt"), unknownTotal: true, inactive: { talismans: 2 },
+        requirements: [{ skillHrid: "/skills/total_level", level: 1500, actual: null }] };
+    const pouch = { ...item("pouch", "pouch"), unmet: true, inactive: { food: 1, drinks: 1 },
+        requirements: [{ skillHrid: "/skills/stamina", level: 90, actual: 80 }] };
+    const result = combine([belt, pouch]);
+    assert.equal(result.key, combine([pouch, belt]).key);
+    assert.deepEqual(result.changes, [...belt.changes, ...pouch.changes]);
+    assert.deepEqual(result.requirements, [...belt.requirements, ...pouch.requirements]);
+    assert.ok(result.unmet && result.unknownTotal);
+    assert.deepEqual(result.inactive, { talismans: 2, food: 1, drinks: 1 });
+    assert.equal(combine([belt]), null);
+    assert.equal(combine([result, switchToStaff]), null);
+    assert.equal(combine([belt, item("belt", "other")]), null);
+});
+
+test("conflicting hand changes cannot form a set even when the off-hand was empty", () => {
+    const off = item("off_hand", "orb");
+    assert.equal(combine([switchToStaff, off]), null);
+    const newStaff = { ...switchToStaff, changes: [change("two_hand", null, staff)] };
+    assert.equal(combine([newStaff, off]), null);
+    assert.ok(combine([item("main_hand", "dagger"), off]));
+});
+
+test("shortlisting skips conflicts, known level failures, non-gains and sets while respecting cumulative cost", () => {
+    const row = (candidate, cost, gain) => ({ candidate, quote: { cost }, gain });
+    const hat = item("head", "hat"), ring = item("ring", "ring"), pouch = item("pouch", "pouch");
+    const rows = [
+        row(combine([hat, ring]), 5, 12), row({ ...hat, unmet: true }, 1, 11),
+        row(switchToStaff, 8, 10), row(item("off_hand", "orb"), 1, 9),
+        row(hat, 3, 8), row(ring, null, 7), row(pouch, 2, 6),
+        row(item("feet", "boots"), 0, 0), row(item("body", "coat"), 0, -1),
+    ];
+    assert.deepEqual(shortlist(rows, 10), [switchToStaff, pouch]);
+    assert.deepEqual(shortlist(rows), [switchToStaff, hat, ring, pouch]);
+});
+
+const exported = (slot, g) => ({
+    itemLocationHrid: "/item_locations/" + slot, itemHrid: g.hrid, enhancementLevel: g.enhancementLevel,
+});
+const equipped = [exported("head", gear("hat")), exported("main_hand", sword), exported("off_hand", shield)];
+const undo = switchToStaff.changes.map(c => change(c.slot, c.after, c.before));
+
+test("applying and undoing a two-handed switch preserves unrelated edits and leaves the input untouched", () => {
+    const original = structuredClone(equipped);
+    const next = changeLoadout(equipped, switchToStaff.changes);
+    assert.deepEqual(next, [equipped[0], exported("two_hand", staff)]);
+    assert.deepEqual(changeLoadout(next, undo), original);
+    const edited = exported("head", gear("helm", 13));
+    assert.deepEqual(changeLoadout([edited, next[1]], undo), [edited, ...original.slice(1)]);
+    assert.deepEqual(equipped, original);
+});
+
+test("apply and undo are atomic when old gear, enhancement, or a formerly free hand has changed", () => {
+    const modified = [equipped[0], equipped[1], exported("off_hand", gear("orb", 6))];
+    const copy = structuredClone(modified);
+    assert.equal(changeLoadout(modified, switchToStaff.changes), null);
+    assert.deepEqual(modified, copy);
+    assert.equal(changeLoadout(equipped, [switchToStaff.changes[0]]), null);
+    assert.equal(changeLoadout([exported("two_hand", gear("staff", 10))], undo), null);
+    assert.equal(changeLoadout([exported("two_hand", staff), equipped[2]], undo), null);
+    assert.equal(changeLoadout([], undo), null);
+});
+
+test("CSV escapes quotes, newlines and spreadsheet formulas without corrupting signed numeric deltas", () => {
+    const csv = toCSV([['換裝, "試算"\n明細', null, NaN, Infinity, -1.25], ["=1+1", "+2", "-3", " \t@name"]]);
+    assert.equal(csv, '\uFEFF"換裝, ""試算""\n明細",,,,"-1.25"\r\n' + `"'=1+1","'+2","'-3","' \t@name"`);
+});

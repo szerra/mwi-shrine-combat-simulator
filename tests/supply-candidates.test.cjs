@@ -1,0 +1,153 @@
+const { before, test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+let supplyTrials, items, Consumable, Player, data;
+before(async () => {
+    ({ supplyTrials } = await import("../js/supply-candidates.js"));
+    const ui = fs.readFileSync(path.join(__dirname, "..", "bundle.js"), "utf8");
+    const load = vm.runInNewContext(ui.slice(0, ui.indexOf("/* webpack/runtime/publicPath */")) +
+        "return __webpack_require__;})()", { structuredClone });
+    items = load("./src/combatsimulator/data/itemDetailMap.json");
+    Consumable = load("./src/combatsimulator/consumable.js").default;
+    Player = load("./src/combatsimulator/player.js").default;
+    data = {
+        items, makeConsumable: (id, rules) => new Consumable(id, rules),
+        combatDetails: player => restore(player).combatDetails,
+    };
+});
+
+function restore(dto) {
+    const result = Player.createFromDTO(structuredClone(dto));
+    result.generatePermanentBuffs();
+    result.reset();
+    return result;
+}
+const supplied = (...names) => names.map(name => name ? structuredClone(new Consumable("/items/" + name)) : null);
+const gear = name => ({ hrid: "/items/" + name, enhancementLevel: 0 });
+function player() {
+    return {
+        hrid: "player2", staminaLevel: 120, intelligenceLevel: 120, attackLevel: 120, magicLevel: 120,
+        rangedLevel: 120, meleeLevel: 120, defenseLevel: 120, combatLevel: 120,
+        equipment: { "/equipment_types/main_hand": gear("arcane_water_staff"), "/equipment_types/pouch": gear("giant_pouch") },
+        food: supplied("spaceberry_donut", "spaceberry_cake", "star_fruit_yogurt"),
+        drinks: supplied("ultra_attack_coffee", "critical_coffee", "ultra_magic_coffee"),
+        abilities: [], houseRooms: {}, achievements: {}, guildBuffs: {},
+    };
+}
+
+test("bounded, reproducible trials use real combat DTOs and never change the party or the other supply group", () => {
+    const p = player(), copy = structuredClone(p);
+    for (const kind of ["food", "coffee"]) {
+        const field = kind === "food" ? "food" : "drinks";
+        const trials = supplyTrials(p, data, kind);
+        assert.ok(trials.length >= 20 && trials.length <= 35);
+        assert.equal(new Set(trials.map(c => c.key)).size, trials.length);
+        assert.deepEqual(trials.map(c => c.key), supplyTrials(p, data, kind).map(c => c.key));
+        assert.ok(trials.some(c => c.strategy === "off" && c.setup[field].every(v => !v)));
+        for (const c of trials) {
+            assert.deepEqual(c.changes, []);
+            assert.deepEqual(Object.keys(c.setup), [field]);
+            assert.equal(c.slot, kind);
+            assert.equal(c.setup[field].length, 3);
+            const restored = restore({ ...p, ...c.setup });
+            const seen = new Set();
+            for (const item of restored[field].filter(Boolean)) {
+                assert.ok(items[item.hrid].consumableDetail.usableInActionTypeMap["/action_types/combat"]);
+                const group = kind === "food"
+                    ? [!!item.hitpointRestore, !!item.recoveryDuration].join("/")
+                    : items[item.hrid].consumableDetail.defaultCombatTriggers[0].conditionHrid;
+                assert.ok(!seen.has(group), c.key);
+                seen.add(group);
+                assert.equal(typeof item.shouldTrigger(0, restored, null, [restored], []), "boolean");
+            }
+        }
+    }
+    assert.deepEqual(p, copy);
+});
+
+test("pouch limits, empty active slots, and disabled profile slots stay distinct", () => {
+    const p = player();
+    p.equipment["/equipment_types/pouch"] = gear("small_pouch");
+    p.configuredFood = p.food;
+    p.configuredDrinks = p.drinks;
+    p.food = [null, null, null];
+    p.drinks = [null, null, null];
+    const foods = supplyTrials(p, data, "food"), drinks = supplyTrials(p, data, "coffee");
+    assert.ok(foods.some(c => c.setup.food[1]));
+    assert.ok(foods.every(c => !c.setup.food[2] && c.setup.food[0]));
+    assert.ok(drinks.length && drinks.every(c => c.setup.drinks[0] && !c.setup.drinks[1] && !c.setup.drinks[2]));
+    const none = { ...data, combatDetails: () => ({ combatStats: { foodSlots: 0 } }) };
+    assert.deepEqual(supplyTrials(p, none, "food"), []);
+});
+
+test("coffee sets match the weapon, include starter tiers and leave other styles out of new builds", () => {
+    const p = player();
+    p.drinks = [null, null, null];
+    p.combatLevel = 22;
+    for (const style of ["magic", "ranged", "melee"]) {
+        const drinks = supplyTrials(p, data, "coffee").flatMap(c => c.setup.drinks).filter(Boolean).map(d => d.hrid);
+        assert.ok(drinks.includes("/items/" + style + "_coffee"));
+        assert.ok(drinks.includes("/items/ultra_" + style + "_coffee"));
+        for (const other of ["magic", "ranged", "melee"].filter(x => x !== style)) {
+            assert.ok(drinks.every(id => !id.endsWith(other + "_coffee")));
+        }
+        delete p.equipment["/equipment_types/main_hand"];
+        p.equipment["/equipment_types/two_hand"] = gear(style === "magic" ? "cursed_bow" : "taurus_slasher");
+    }
+});
+
+test("unmodified items keep custom triggers including empty lists, without sharing trigger objects", () => {
+    const p = player();
+    p.food[1].triggers[0].value = 417;
+    p.food[2].triggers = [];
+    const foods = supplyTrials(p, data, "food");
+    const swap = foods.find(c => c.strategy === "swap" && c.setup.food[0]?.hrid === "/items/marsberry_donut"
+        && c.setup.food[1]?.hrid === p.food[1].hrid && c.setup.food[2]?.hrid === p.food[2].hrid);
+    assert.equal(swap.setup.food[1].triggers[0].value, 417);
+    assert.deepEqual(swap.setup.food[2].triggers, []);
+    assert.equal(foods.find(c => c.strategy === "default").setup.food[1].triggers[0].value, 350);
+    swap.setup.food[1].triggers[0].value = 1;
+    assert.equal(p.food[1].triggers[0].value, 417);
+});
+
+test("early and late HP/MP plans fire at the indicated absolute missing amount, including one-slot adjustments", () => {
+    const p = player();
+    const foods = supplyTrials(p, data, "food");
+    const early = foods.find(c => c.strategy === "early");
+    const late = foods.find(c => c.strategy === "late");
+    const restored = restore({ ...p, ...early.setup });
+    for (const [i, pool] of [[0, "Hitpoints"], [2, "Manapoints"]]) {
+        const item = restored.food[i], threshold = item.triggers[0].value;
+        assert.equal(threshold, Math.round(p.food[i].triggers[0].value * 0.6));
+        assert.ok(late.setup.food[i].triggers[0].value > p.food[i].triggers[0].value);
+        const d = restored.combatDetails;
+        d["current" + pool] = d["max" + pool] - threshold + 1;
+        assert.equal(item.shouldTrigger(0, restored, null, [restored], []), false);
+        d["current" + pool]--;
+        assert.equal(item.shouldTrigger(0, restored, null, [restored], []), true);
+    }
+    assert.ok(foods.some(c => c.strategy === "early" && c.setup.food[0].triggers[0].value === 280
+        && c.setup.food[1].triggers[0].value === 350 && c.setup.food[2].triggers[0].value === 210));
+});
+
+test("coffee thresholds require a living crowd or a targeted boss and still guard active buffs", () => {
+    const p = player(), source = restore(p);
+    const trials = supplyTrials(p, data, "coffee");
+    const first = strategy => restore({ ...p, ...trials.find(c => c.strategy === strategy).setup }).drinks[0];
+    const crowd = first("crowd"), boss = first("boss");
+    const target = { isBoss: false, combatDetails: { currentHitpoints: 2 } };
+    const other = { combatDetails: { currentHitpoints: 0 } };
+    const trigger = item => item.shouldTrigger(0, source, target, [source], [target, other]);
+    assert.equal(trigger(crowd), false);
+    other.combatDetails.currentHitpoints++;
+    assert.equal(trigger(crowd), true);
+    assert.equal(trigger(boss), false);
+    target.isBoss = true;
+    assert.equal(trigger(boss), true);
+    source.addBuff(crowd.buffs[0], 0);
+    assert.equal(trigger(crowd), false);
+    assert.equal(trigger(boss), false);
+});

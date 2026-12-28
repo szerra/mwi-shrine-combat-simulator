@@ -1,5 +1,6 @@
 import { buildPrices } from "./market-economy.js?v=20261227-1";
 import { createEconomy } from "./simulation-economy.js?v=20261227-1";
+import { quoteGear } from "./gear-market.js?v=20261228-1";
 
 const sources = [
     "https://www.milkywayidle.com/game_data/marketplace.json",
@@ -13,7 +14,7 @@ export async function loadMarket(request = fetch) {
             if (!response.ok) continue;
             const json = await response.json();
             if (json?.marketData && Object.values(json.marketData).some(row =>
-                row?.[0]?.a > 0 || row?.[0]?.b > 0)) return json;
+                Object.values(row ?? {}).some(order => order?.a > 0 || order?.b > 0))) return json;
         } catch {
             // Network errors, invalid JSON and HTTP failures all try the mirror.
         }
@@ -40,13 +41,33 @@ export function createEconomyPanel(data, i18n, repriceBatch) {
     const overrides = new Map();
     let loadedAt = 0, quoteTime = 0, pending, state = "idle";
     let active, overrideVersion = 0;
-    let prices = buildPrices({}, items, loot);
+    let marketData = {};
+    let prices = buildPrices(marketData, items, loot);
     window.prices = prices;
 
     function evaluate(result, id, roll = false) {
         return calculate(result, id, {
             prices, dropSide: el("selectPrices_drops").value, costSide: el("selectPrices_consumables").value,
         }, roll);
+    }
+
+    function basis() {
+        return { state, quoteTime, custom: overrides.size ? overrideVersion : 0,
+            sides: [el("selectPrices_drops").value, el("selectPrices_consumables").value] };
+    }
+
+    function snapshot() {
+        // A comparison may last several minutes. Refreshes replace the order
+        // book, whereas overrides mutate individual rows in the live prices.
+        const book = marketData;
+        const captured = basis();
+        const [dropSide, costSide] = captured.sides;
+        const options = { prices: structuredClone(prices), dropSide, costSide };
+        return {
+            basis: captured,
+            evaluate: (result, id, roll = false) => calculate(result, id, options, roll),
+            quote: candidate => quoteGear(candidate, book, items),
+        };
     }
 
     function status() {
@@ -79,6 +100,7 @@ export function createEconomyPanel(data, i18n, repriceBatch) {
             if (json) {
                 const next = buildPrices(json.marketData, items, loot);
                 for (const [name, values] of overrides) Object.assign(next[name], values);
+                marketData = json.marketData;
                 prices = next;
                 window.prices = prices;
                 loadedAt = Date.now();
@@ -211,11 +233,7 @@ export function createEconomyPanel(data, i18n, repriceBatch) {
     i18n.on("languageChanged", refresh);
     if (i18n.isInitialized) status();
     return {
-        evaluate, show, fetchPrices,
+        evaluate, show, fetchPrices, basis, snapshot,
         async settled() { while (pending) await pending; },
-        basis() {
-            return { state, quoteTime, custom: overrides.size ? overrideVersion : 0,
-                sides: [el("selectPrices_drops").value, el("selectPrices_consumables").value] };
-        },
     };
 }

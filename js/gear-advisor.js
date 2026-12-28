@@ -96,6 +96,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
     const metrics = () => [...metricsFor(mode),"mana","restored"];
     const name = id => el(id + "-tab")?.textContent.trim() || id;
     const equipment = piece => piece ? translate(piece.hrid) + " +" + piece.enhancementLevel : t("empty");
+    const slotLabel = c => t(c.setup?.[c.slot + "Crate"] ? c.slot + "Crate" : c.slot);
     function pieces(c, side, full=false) {
         if (c.parts) return c.parts.map(p=>pieces(p,side,full)).join(" ／ ");
         if (c.adjustments) return c.adjustments.map(d=>{
@@ -105,7 +106,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
         return c.changes.filter(x => x[side]).map(x => equipment(x[side])).join(" ＋ ") || t("empty");
     }
     function titleFor(c) {
-        if (c.parts) return t("groupTitle")+" · "+c.parts.map(part=>t(part.slot)).join(" / ");
+        if (c.parts) return t("groupTitle")+" · "+c.parts.map(slotLabel).join(" / ");
         if (!c.adjustments) return pieces(c,"after");
         const strategy = c.strategy && c.strategy!=="swap" ? t(c.strategy)+" · " : "";
         return strategy + pieces(c,"after");
@@ -138,7 +139,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
             const snapshot = capture();
             request = snapshot.request;
             batch = snapshot.batch;
-            mode = request.labyrinth ? "maze" : el("simDungeonToggle").checked ? "dungeon" : "regular";
+            mode = request.labyrinth ? "maze" : snapshot.mode === "dungeon" ? "dungeon" : "regular";
             const area = el(mode === "maze" ? "selectLabyrinth" : mode === "dungeon" ? "selectDungeon" : "selectZone");
             context = translate(area.value) + " · " + (request.labyrinth
                 ? "Lv." + request.labyrinth.roomLevel : "T" + request.zone.difficultyTier);
@@ -202,7 +203,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
     function matches(c, text) {
         const q = text.trim().toLowerCase();
         if (c.parts) return c.parts.some(p=>matches(p,text));
-        return !q || [t(c.slot),c.setup && pieces(c,"after",true), ...c.changes.flatMap(({after}) => after
+        return !q || [slotLabel(c),c.setup && pieces(c,"after",true), ...c.changes.flatMap(({after}) => after
             ? [equipment(after), items[after.hrid]?.name,i18n.t("itemNames."+after.hrid),after.hrid] : [])]
             .some(s => s?.toLowerCase().includes(q));
     }
@@ -303,7 +304,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
         const {grid,body} = table(["",t("kind"),t("before"),t("item"),t("need")],"ga-options");
         for (const c of list) {
             const box = check(description(c),chosen.has(c.key),on=>{ toggle(chosen,c.key,on); tr.classList.toggle("ga-chosen",on); setupFooter(); });
-            const tr = row(body,box,t(c.slot),pieces(c,"before"),node("strong","",pieces(c,"after")),requirement(c));
+            const tr = row(body,box,slotLabel(c),pieces(c,"before"),node("strong","",pieces(c,"after")),requirement(c));
             tr.classList.toggle("ga-chosen",box.checked);
             tr.onclick=e=>{if(e.target!==box)box.click();};
         }
@@ -491,7 +492,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
         }
         const before = report.base.stats[goal];
         const fallback = leader.gain == null ? t("missing") : t("keep");
-        const summary = div("ga-winner",sub(top ? t("recommend")+" · "+t(top.candidate.slot) : t("base")),
+        const summary = div("ga-winner",sub(top ? t("recommend")+" · "+slotLabel(top.candidate) : t("base")),
             node("strong","",top ? (top.candidate.parts ? titleFor(top.candidate) : top.candidate.setup ? titleFor(top.candidate) : description(top.candidate)) : fallback));
         const unit = goal==="success"?"%":"";
         header.replaceChildren(summary, div("",sub(t("base")+" · "+metric(goal)),node("b","",fmt(before,digits(goal))+unit)));
@@ -520,7 +521,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
             });
             const title = button("",titleFor(c),()=>toggleDetail(tr,r),"ga-link",t("detail"));
             title.setAttribute("aria-expanded","false");
-            const subtitle = c.parts ? t("combo")+" × "+c.parts.length : t(c.slot)+" · "+pieces(c,"before");
+            const subtitle = c.parts ? t("combo")+" × "+c.parts.length : slotLabel(c)+" · "+pieces(c,"before");
             const card = div("ga-swap",sub((index+1)+" · "+subtitle),title);
             const value = node("span","",c.changes.length ? compact(r.quote.cost) : "—");
             value.title = fmt(r.quote.cost,0);
@@ -619,7 +620,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
         const adjustments = (c.parts ?? [c]).flatMap(p=>p.adjustments ?? []);
         const timing = table([t("triggerDetails"),t("before"),t("after")]);
         if (c.parts) for (const part of c.parts.filter(p=>p.changes.length))
-            row(timing.body,t(part.slot),pieces(part,"before"),div("",pieces(part,"after"),requirement(part)));
+            row(timing.body,slotLabel(part),pieces(part,"before"),div("",pieces(part,"after"),requirement(part)));
         for (const d of adjustments) row(timing.body,d.slot,div("",d.before,sub(d.oldTrigger)),div("",d.after,sub(d.trigger)));
         const usage = table([t("usage"),t("before"),t("after"),t("delta")]);
         const used = new Set([...Object.keys(report.base.usage),...Object.keys(r.usage)]);
@@ -680,7 +681,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
             ...cols.flatMap(k=>[t("base")+" "+metric(k),t("after")+" "+metric(k),t("delta")+" "+metric(k),t("gain")+" % "+metric(k)])]];
         for (const r of ranked().filter(r=>matches(r.candidate,results.search))) {
             const c = r.candidate;
-            records.push([name(report.id),context,report.hours,report.rounds,t(c.slot),pieces(c,"before",true),pieces(c,"after",true),
+            records.push([name(report.id),context,report.hours,report.rounds,slotLabel(c),pieces(c,"before",true),pieces(c,"after",true),
                 r.quote.cost,r.quote.resale,r.quote.net,payback(report.base,r),r.wins,requirement(c).textContent,
                 ...cols.flatMap(k=>{
                     const a = report.base.stats[k],b = r.stats[k],change = diff(a,b);

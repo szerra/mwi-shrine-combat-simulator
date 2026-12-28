@@ -4236,8 +4236,6 @@ let LabyrinthSupplyItems =
     FoodCrates: ["/items/basic_food_crate", "/items/advanced_food_crate", "/items/expert_food_crate"]
 };
 
-let isLabyRinthSim = false;
-
 function initLabyrinth() {
     let labyrinthSelect = document.getElementById("selectLabyrinth");
 
@@ -4265,23 +4263,6 @@ function initLabyrinth() {
         });
     });
 
-
-    const updateLabyrinthToggle = () => {
-        let isLabyrinth = simLabyrinthToggle.checked || simAllLabyrinthsToggle.checked;
-        if (isLabyRinthSim === isLabyrinth) return;
-
-        const labyrinthSupplyItemsBox = document.getElementById('labyrinthSupplyItemsBox');
-        if (!isLabyRinthSim) {
-            labyrinthSupplyItemsBox.classList.remove("d-none");
-        } else {
-            labyrinthSupplyItemsBox.classList.add("d-none");
-        }
-        isLabyRinthSim = isLabyrinth;
-    }
-    const simLabyrinthToggle = document.getElementById('simLabyrinthToggle');
-    simLabyrinthToggle.onchange = updateLabyrinthToggle;
-    const simAllLabyrinthsToggle = document.getElementById('simAllLabyrinthsToggle');
-    simAllLabyrinthsToggle.onchange = updateLabyrinthToggle;
 
 }
 
@@ -5617,18 +5598,48 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    simDungeonToggle.addEventListener('change', function () {
-        if (simDungeonToggle.checked) {
+    const group = document.getElementById('simAllZoneToggle');
+    const solo = document.getElementById('simAllSoloToggle');
+    const room = document.getElementById('simLabyrinthToggle');
+    const allRooms = document.getElementById('simAllLabyrinthsToggle');
+    const toggles = [group, solo, simDungeonToggle, room, allRooms];
+    function updateMode(changed) {
+        // The bridge also dispatches change on an unchecked dungeon toggle
+        // when importing a planet. Clear stale batches and labyrinths then too.
+        if (changed.checked || changed === simDungeonToggle) {
+            const batchZones = changed === group || changed === solo;
+            for (const toggle of toggles) {
+                if (toggle === changed || (batchZones && (toggle === group || toggle === solo))) continue;
+                toggle.checked = false;
+            }
+        }
+        const maze = room.checked || allRooms.checked;
+        document.getElementById('zoneCheckBox').classList.toggle('d-none', !group.checked);
+        document.getElementById('soloCheckBox').classList.toggle('d-none', !solo.checked);
+        document.getElementById('labyrinthSupplyItemsBox').classList.toggle('d-none', !maze);
+        document.getElementById('inputRoomLevel').disabled = !room.checked;
+        if (simDungeonToggle.checked || maze) {
             addPlayers();
-            updatePlayersCheckbox(true);
-            updateDifficultySelect(true);
+            if (simDungeonToggle.checked && changed === simDungeonToggle) updatePlayersCheckbox(true);
         } else {
             removePlayers();
-            updatePlayersCheckbox(false);
-            updateDifficultySelect(false);
+            player4Input.checked = player5Input.checked = false;
         }
+        updateDifficultySelect(simDungeonToggle.checked);
         updatePlayerNames();
-    });
+        playerContainer.dispatchEvent(new Event("partyvisibilitychange"));
+    }
+    for (const toggle of toggles) toggle.addEventListener('change', () => updateMode(toggle));
+    // Changing the map directly also switches the active mode.
+    for (const [id, toggle] of [['selectZone', null], ['selectDungeon', simDungeonToggle], ['selectLabyrinth', room]]) {
+        document.getElementById(id).addEventListener('change', () => {
+            if (toggle?.checked) return;
+            const input = toggle ?? simDungeonToggle;
+            input.checked = !!toggle;
+            updateMode(input);
+        });
+    }
+    updateMode(toggles.find(t => t.checked) ?? simDungeonToggle);
 
     document.getElementById('buttonSimulationSetup').addEventListener('click', function () {
         updatePlayerNames();
@@ -5665,7 +5676,6 @@ function initSimulationControls() {
         }
         savePreviousPlayer(currentPlayerTabId);
 
-        const simDungeonToggle = document.getElementById("simDungeonToggle");
         const checkboxes = document.querySelectorAll('.player-checkbox');
         selectedPlayers = [];
         checkboxes.forEach(checkbox => {
@@ -5711,10 +5721,20 @@ function initSimulationControls() {
     });
 }
 
+// Resolve once before preparing players. Dispatch and supplies must agree
+// even when an imported form still contains conflicting checkboxes.
+function selectedSimulationMode() {
+    const checked = name => document.getElementById("sim" + name + "Toggle").checked;
+    if (checked("AllLabyrinths")) return "allRooms";
+    if (checked("AllZone") || checked("AllSolo")) return "allZones";
+    if (checked("Labyrinth")) return "maze";
+    return checked("Dungeon") ? "dungeon" : "regular";
+}
+
 // Materialize the same player DTOs for the ordinary simulator and gear trials.
 function prepareSimulation(selectedPlayers, forGear = false) {
-    let simLabyrinthToggle = document.getElementById("simLabyrinthToggle");
-    let simAllLabyrinthsToggle = document.getElementById("simAllLabyrinthsToggle");
+    const mode = selectedSimulationMode();
+    const maze = mode === "maze" || mode === "allRooms";
 
     let playersToSim = [];
     for (let j = 1; j < 6; j++) {
@@ -5723,7 +5743,7 @@ function prepareSimulation(selectedPlayers, forGear = false) {
             updateState();
             updateUI();
             player.hrid = "player" + j.toString();
-            if (!simLabyrinthToggle.checked && !simAllLabyrinthsToggle.checked) {
+            if (!maze) {
                 for (let i = 0; i < 3; i++) {
                     if (main_food[i] && i < player.combatDetails.combatStats.foodSlots) {
                         let consumable = new _combatsimulator_consumable_js__WEBPACK_IMPORTED_MODULE_9__["default"](main_food[i], triggerMap[main_food[i]]);
@@ -5752,7 +5772,7 @@ function prepareSimulation(selectedPlayers, forGear = false) {
             }
 
             let simPlayer = structuredClone(player);
-            if (!simLabyrinthToggle.checked && !simAllLabyrinthsToggle.checked) {
+            if (!maze) {
                 // Labyrinth upgrade buffs only apply in labyrinth simulations
                 simPlayer.labyrinthUpgrades = {};
                 if (forGear) {
@@ -5797,9 +5817,6 @@ function prepareSimulation(selectedPlayers, forGear = false) {
     extra.enableHpMpVisualization = document.getElementById("hpMpVisualizationToggle").checked;
     extra.personalBuffs = getPersonalBuffSelection();
 
-    let simAllZonesToggle = document.getElementById("simAllZoneToggle");
-    let simAllSoloToggle = document.getElementById("simAllSoloToggle");
-    let simDungeonToggle = document.getElementById("simDungeonToggle");
     let zoneSelect = document.getElementById("selectZone");
     let dungeonSelect = document.getElementById("selectDungeon");
     let difficultySelect = document.getElementById("selectDifficulty");
@@ -5807,24 +5824,21 @@ function prepareSimulation(selectedPlayers, forGear = false) {
     let roomLevelInput = document.getElementById("inputRoomLevel");
     let simulationTimeInput = document.getElementById("inputSimulationTime");
     let simulationTimeLimit = Number(simulationTimeInput.value) * ONE_HOUR;
-    let crates = [];
-    Object.keys(LabyrinthSupplyItems).forEach((categoryKey, index) => {
-        const categorySelect = document.getElementById('select'+categoryKey);
-        if (!categorySelect) return;
-
-        if (categorySelect.value !== "") crates.push(categorySelect.value);
-    });
-
     let simZone = null;
     let simLabyrinth = null;
-    if (simLabyrinthToggle.checked) {
+    if (maze) {
+        const crates = [];
+        for (const [category, allowed] of Object.entries(LabyrinthSupplyItems)) {
+            const id = document.getElementById("select" + category)?.value;
+            if (allowed.includes(id)) crates.push(id);
+        }
         let labyrinthHrid = labyrinthSelect.value;
         let roomLevel = Number(roomLevelInput.value);
         simLabyrinth = { labyrinthHrid: labyrinthHrid, roomLevel: roomLevel, crates: crates };
     } else {
         let zoneHrid = zoneSelect.value;
         let difficultyTier = Number(difficultySelect.value);
-        if (simDungeonToggle.checked) {
+        if (mode === "dungeon") {
             zoneHrid = dungeonSelect.value;
         }
         simZone = { zoneHrid: zoneHrid, difficultyTier: difficultyTier };
@@ -5834,21 +5848,22 @@ function prepareSimulation(selectedPlayers, forGear = false) {
         type: "start_simulation", players: playersToSim, zone: simZone, labyrinth: simLabyrinth,
         simulationTimeLimit, extra,
     };
-    return { singleRequest, crates, simAllZonesToggle, simAllSoloToggle, simAllLabyrinthsToggle };
+    return { singleRequest, mode };
 }
 
 function startSimulation(selectedPlayers) {
-    const { singleRequest, crates, simAllZonesToggle, simAllSoloToggle, simAllLabyrinthsToggle } = prepareSimulation(selectedPlayers);
+    const { singleRequest, mode } = prepareSimulation(selectedPlayers);
     const { players: playersToSim, simulationTimeLimit, extra } = singleRequest;
     buttonStopSimulation.style.display = "block";
-    if (!simAllZonesToggle.checked && !simAllSoloToggle.checked && !simAllLabyrinthsToggle.checked) {
+    if (mode !== "allZones" && mode !== "allRooms") {
         let workerMessage = { ...singleRequest, workerId: Math.floor(Math.random() * 1e9).toString() };
         simStartTime = Date.now();
         if (!worker) {
             worker = new Worker(new URL(/* worker import */ __webpack_require__.p + __webpack_require__.u("src_multiWorker_js-_004d3"), __webpack_require__.b));
         }
         dispatchSimulation(worker, workerMessage, onWorkerMessage);
-    } else if (simAllLabyrinthsToggle.checked) {
+    } else if (mode === "allRooms") {
+        const { crates } = singleRequest.labyrinth;
         let gameLabyrinths = Object.values(_combatsimulator_data_combatMonsterDetailMap_json__WEBPACK_IMPORTED_MODULE_18__)
         .filter((monster) => monster.isLabyrinthMonster === true)
         .sort((a, b) => a.sortIndex - b.sortIndex);
@@ -5877,10 +5892,10 @@ function startSimulation(selectedPlayers) {
             multiWorker = new Worker(new URL(/* worker import */ __webpack_require__.p + __webpack_require__.u("src_multiWorker_js-_004d0"), __webpack_require__.b));
         }
         dispatchSimulation(multiWorker, workerMessage, onMultiWorkerMessage);
-    } else if (simAllZonesToggle.checked || simAllSoloToggle.checked) {
+    } else {
         let targetHrids = {};
 
-        if (simAllZonesToggle.checked) {
+        if (document.getElementById("simAllZoneToggle").checked) {
             Object.values(_combatsimulator_data_actionDetailMap_json__WEBPACK_IMPORTED_MODULE_17__)
                 .filter(a =>
                     a.type === "/action_types/combat" &&
@@ -5891,7 +5906,7 @@ function startSimulation(selectedPlayers) {
                 .forEach(a => { targetHrids[a.hrid] = a; });
         }
 
-        if (simAllSoloToggle.checked) {
+        if (document.getElementById("simAllSoloToggle").checked) {
             Object.values(_combatsimulator_data_actionDetailMap_json__WEBPACK_IMPORTED_MODULE_17__)
                 .filter(a =>
                     a.type === "/action_types/combat" &&
@@ -6875,8 +6890,12 @@ function doSoloImport() {
     applyProfileBuffsToState(importSet);
 
     if ("zone" in importSet) {
-        let zoneSelect = document.getElementById("selectZone");
-        zoneSelect.value = importSet["zone"];
+        const select = ["selectZone", "selectDungeon"].map(id => document.getElementById(id))
+            .find(input => [...input.options].some(option => option.value === importSet.zone));
+        if (select) {
+            select.value = importSet.zone;
+            select.dispatchEvent(new Event("change"));
+        }
     }
 
     if ("simulationTime" in importSet) {
@@ -7263,12 +7282,7 @@ function initExtraBuffSection() {
     document.querySelectorAll('input[name="personalBuffsMode"]').forEach((radio) => {
         radio.onchange = updatePersonalBuffsModeVisibility;
     });
-    const simDungeonToggle = document.getElementById('simDungeonToggle');
-    if (simDungeonToggle) {
-        simDungeonToggle.addEventListener('change', () => {
-            setTimeout(updatePersonalBuffsPlayerColumns, 0);
-        });
-    }
+    document.getElementById('playerCheckBox').addEventListener('partyvisibilitychange', updatePersonalBuffsPlayerColumns);
 
     updatePersonalBuffsModeVisibility();
 }
@@ -7393,9 +7407,9 @@ initGearAdvisor({
         if (!ids.length) ids.push(Number(currentPlayerTabId));
         updateState();
         savePreviousPlayer(currentPlayerTabId);
-        const { singleRequest, simAllZonesToggle, simAllSoloToggle, simAllLabyrinthsToggle } = prepareSimulation(ids, true);
-        const batch = simAllZonesToggle.checked || simAllSoloToggle.checked || simAllLabyrinthsToggle.checked;
-        return { request: structuredClone(singleRequest), active: "player" + currentPlayerTabId, batch };
+        const { singleRequest, mode } = prepareSimulation(ids, true);
+        const batch = mode === "allZones" || mode === "allRooms";
+        return { request: structuredClone(singleRequest), active: "player" + currentPlayerTabId, batch, mode };
     },
     // Only touch the simulator. A single undo restores changed fields and
     // refuses to overwrite subsequent edits to that character.
@@ -7455,7 +7469,7 @@ updateUI();
 // Keep the Webpack bootstrap independently loadable by the data verification tests.
 import { createRunHistory } from "./js/simulation-history.js?v=20261227-1";
 import { createEconomyPanel } from "./js/economy-panel.js?v=20261228-1";
-import { initGearAdvisor } from "./js/gear-advisor.js?v=20261228-2";
+import { initGearAdvisor } from "./js/gear-advisor.js?v=20261228-3";
 import { editProfile } from "./js/trial-setup.js?v=20261228-2";
 import { dungeonRewardRates } from "./js/dungeon-economy.js?v=20261227-1";
 import { levelPenalty } from "./js/simulation-economy.js?v=20261227-1";

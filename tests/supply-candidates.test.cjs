@@ -4,13 +4,16 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-let supplyTrials, items, Consumable, Player, data;
+let supplyTrials, items, Consumable, Player, data, dependencies, conditions, comparators;
 before(async () => {
     ({ supplyTrials } = await import("../js/supply-candidates.js"));
     const ui = fs.readFileSync(path.join(__dirname, "..", "bundle.js"), "utf8");
     const load = vm.runInNewContext(ui.slice(0, ui.indexOf("/* webpack/runtime/publicPath */")) +
         "return __webpack_require__;})()", { structuredClone });
     items = load("./src/combatsimulator/data/itemDetailMap.json");
+    dependencies = load("./src/combatsimulator/data/combatTriggerDependencyDetailMap.json");
+    conditions = load("./src/combatsimulator/data/combatTriggerConditionDetailMap.json");
+    comparators = load("./src/combatsimulator/data/combatTriggerComparatorDetailMap.json");
     Consumable = load("./src/combatsimulator/consumable.js").default;
     Player = load("./src/combatsimulator/player.js").default;
     data = {
@@ -196,18 +199,44 @@ test("individual coffee conditions leave the other two custom triggers intact", 
     }
 });
 
+test("every combat coffee can express crowd and target-boss rules in the consumable trigger editor", () => {
+    const coffees = Object.values(items).filter(item => item.categoryHrid === "/item_categories/drink"
+        && item.consumableDetail?.usableInActionTypeMap?.["/action_types/combat"]);
+    assert.ok(coffees.length > 0);
+    for (const item of coffees) {
+        const p = player();
+        p.drinks = [new Consumable(item.hrid), null, null];
+        const trials = supplyTrials(p, data, "coffee");
+        for (const strategy of ["crowd", "boss"]) {
+            const trial = trials.find(c => c.strategy === strategy && c.setup.drinks[0]?.hrid === item.hrid);
+            assert.ok(trial, item.hrid);
+            const rules = trial.setup.drinks[0].triggers;
+            assert.ok(rules.length <= 4);
+            assert.deepEqual(structuredClone(rules.slice(0,-1)), structuredClone(item.consumableDetail.defaultCombatTriggers));
+            for (const rule of rules) {
+                const target = dependencies[rule.dependencyHrid];
+                const condition = conditions[rule.conditionHrid];
+                assert.ok((target.isSingleTarget && condition.isSingleTarget) ||
+                    (target.isMultiTarget && condition.isMultiTarget));
+                assert.ok(condition.allowedComparatorHrids.includes(rule.comparatorHrid));
+                if (comparators[rule.comparatorHrid].allowValue) assert.ok(Number.isInteger(rule.value));
+            }
+        }
+    }
+});
+
 test("coffee thresholds require a living crowd or a targeted boss and still guard active buffs", () => {
     const p = player(), source = restore(p);
     const trials = supplyTrials(p, data, "coffee");
     const first = strategy => restore({ ...p, ...trials.find(c => c.strategy === strategy).setup }).drinks[0];
     const crowd = first("crowd"), boss = first("boss");
     const target = { isBoss: false, combatDetails: { currentHitpoints: 2 } };
-    const other = { combatDetails: { currentHitpoints: 0 } };
+    const other = { isBoss: true, combatDetails: { currentHitpoints: 0 } };
     const trigger = item => item.shouldTrigger(0, source, target, [source], [target, other]);
     assert.equal(trigger(crowd), false);
     other.combatDetails.currentHitpoints++;
     assert.equal(trigger(crowd), true);
-    assert.equal(trigger(boss), false);
+    assert.equal(trigger(boss), false, "a living boss outside the current target must not trigger coffee");
     target.isBoss = true;
     assert.equal(trigger(boss), true);
     source.addBuff(crowd.buffs[0], 0);

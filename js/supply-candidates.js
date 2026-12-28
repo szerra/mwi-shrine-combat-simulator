@@ -20,17 +20,16 @@ function signature(list) {
 
 function adjustedTriggers(item, strategy, details) {
     const triggers = structuredClone(item.consumableDetail.defaultCombatTriggers);
-    if (strategy === "early" || strategy === "late") {
-        for (const trigger of triggers) {
-            const hp = trigger.conditionHrid.endsWith("/missing_hp");
-            if (!hp && !trigger.conditionHrid.endsWith("/missing_mp")) continue;
-            const max = (hp ? details.maxHitpoints : details.maxManapoints) || trigger.value * 2;
-            // Triggers take absolute missing HP/MP, not percentages. Cap the
-            // threshold so small health pools can actually fire it while alive.
-            const early = trigger.value * 0.6;
-            const late = Math.max(trigger.value, max * (hp ? 0.45 : 0.60));
-            trigger.value = Math.max(1, Math.round(Math.min(max * 0.8, strategy === "early" ? early : late)));
-        }
+    for (const trigger of triggers) {
+        const hp = trigger.conditionHrid.endsWith("/missing_hp");
+        if (!hp && !trigger.conditionHrid.endsWith("/missing_mp")) continue;
+        const max = (hp ? details.maxHitpoints : details.maxManapoints) || trigger.value * 2;
+        // Brand new items can also have thresholds above a low-level player's
+        // entire HP/MP pool. Leave reachable defaults and custom rules intact.
+        if (strategy === "early") trigger.value *= 0.6;
+        else if (strategy === "late") trigger.value = Math.max(trigger.value, max * (hp ? 0.45 : 0.60));
+        else if (trigger.value < max) continue;
+        trigger.value = Math.max(1, Math.round(Math.min(max * 0.8, trigger.value)));
     }
     if (strategy === "crowd" || strategy === "boss") {
         const boss = strategy === "boss";
@@ -77,6 +76,9 @@ export function supplyTrials(player, { items, makeConsumable, combatDetails }, k
     const active = Array.from({ length: 3 }, (_, i) => i < count ? player[field]?.[i] ?? null : null);
     const current = active.map(v => v?.hrid ?? null);
     const held = new Map(active.filter(Boolean).map(v => [v.hrid, v]));
+    // A greyed-out slot may share its triggerMap entry with an active item.
+    const reserved = new Set((player[food ? "configuredFood" : "configuredDrinks"] ?? [])
+        .slice(count).filter(Boolean).map(v => v.hrid));
     const seen = new Set([signature(active)]);
     const trials = [];
     const styleHrid = stats.combatStyleHrid?.split("/").pop();
@@ -93,9 +95,9 @@ export function supplyTrials(player, { items, makeConsumable, combatDetails }, k
     for (const list of groups.values()) list.sort((a, b) => b.itemLevel - a.itemLevel);
 
     function offer(ids, strategy = "swap", focus = null) {
-        if (trials.length >= LIMIT) return;
+        if (trials.length >= LIMIT || current.some((id, i) => id && !ids[i])) return;
         const chosen = ids.filter(Boolean);
-        if (chosen.some(id => !items[id]?.consumableDetail)) return;
+        if (chosen.some(id => !items[id]?.consumableDetail || reserved.has(id))) return;
         if (new Set(chosen.map(id => family(items[id]))).size !== chosen.length) return;
         const setup = [null, null, null];
         for (let i = 0; i < count; i++) {
@@ -110,10 +112,14 @@ export function supplyTrials(player, { items, makeConsumable, combatDetails }, k
         const key = signature(setup);
         if (seen.has(key)) return;
         seen.add(key);
+        // A boss-only or crowd-only condition can otherwise simulate turning
+        // coffee off on maps that never have that kind of encounter.
+        const requiresUse = !food && (strategy === "boss" || strategy === "crowd")
+            ? setup.filter((v, i) => v && (focus === null || focus === i)).map(v => v.hrid) : [];
         trials.push({
             key: [kind, strategy, focus ?? "all", ...setup.map(v => v?.hrid ?? "-")].join(":"),
             kind, slot: kind, strategy, changes: [], requirements: [], inactive: {},
-            setup: { [field]: setup },
+            setup: { [field]: setup }, requiresUse,
         });
     }
 
@@ -143,11 +149,29 @@ export function supplyTrials(player, { items, makeConsumable, combatDetails }, k
     if (main) offer(main);
     offer(current, "default");
     if (held.size) for (const strategy of variants) offer(current, strategy);
+    // Reserve room for a one-slot replacement before full sets fill the limit.
+    const alternatives = new Set(choices.flat().map(role => groups.get(role)?.[0].hrid).filter(Boolean));
+    for (let i = 0; i < count; i++) {
+        if (!current[i]) continue;
+        const before = trials.length;
+        for (const id of alternatives) {
+            if (current[i] === id) continue;
+            const ids = current.slice();
+            ids[i] = id;
+            offer(ids);
+            if (trials.length > before) break;
+        }
+    }
     for (const roles of choices) {
         const ids = plan(roles, 0);
         if (ids) offer(ids);
     }
-    if (held.size) offer([], "off");
+    // Let one slot change timing without imposing that rule on all the others.
+    if (held.size > 1) {
+        for (let i = 0; i < count; i++) {
+            if (current[i]) for (const strategy of [...variants, "default"]) offer(current, strategy, i);
+        }
+    }
     for (const roles of choices.slice(0, 2)) {
         const ids = plan(roles, 0);
         if (ids) for (const strategy of variants) offer(ids, strategy);
@@ -159,12 +183,11 @@ export function supplyTrials(player, { items, makeConsumable, combatDetails }, k
         }
     }
     // Single-slot trials isolate a substitution without rewriting the other
-    // slots or their user-defined triggers. Include dropping one paid supply.
+    // slots or their user-defined triggers.
     if (held.size) {
         for (let i = 0; i < count; i++) {
             const existing = items[current[i]];
             if (!existing?.consumableDetail) continue;
-            if (food) for (const strategy of variants) offer(current, strategy, i);
             const lowerTier = groups.get(family(existing))?.find(v => v.itemLevel < existing.itemLevel);
             if (lowerTier) {
                 const ids = current.slice();
@@ -172,7 +195,6 @@ export function supplyTrials(player, { items, makeConsumable, combatDetails }, k
                 offer(ids);
             }
         }
-        const alternatives = new Set([null, ...choices.flat().map(role => groups.get(role)?.[0].hrid)]);
         for (const id of alternatives) {
             for (let i = 0; i < count; i++) {
                 if (current[i] === id) continue;

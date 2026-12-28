@@ -50,9 +50,19 @@ export function combine(candidates) {
     if (new Set(changes.map(c => c.slot)).size !== changes.length) return null;
     if (changes.some(c => c.slot === "two_hand" && c.after) &&
         changes.some(c => ["main_hand", "off_hand"].includes(c.slot) && c.after)) return null;
+    const setup = Object.assign({}, ...candidates.map(c=>c.setup));
+    const pouch = candidates.find(c => c.slot === "pouch");
+    // A new supply might fill a previously empty slot that a smaller pouch
+    // would hide. Apply the same compatibility check to manual and auto picks.
+    if (pouch && (setup.food || setup.drinks)) {
+        if (pouch.inactive?.food || pouch.inactive?.drinks) return null;
+        for (const key of ["food", "drinks"]) {
+            if (setup[key]?.slice(pouch.capacity?.[key] ?? 3).some(Boolean)) return null;
+        }
+    }
     return {
         parts: candidates, changes, slot: "combo", kind: "combo",
-        setup: Object.assign({}, ...candidates.map(c=>c.setup)),
+        setup, requiresUse: candidates.flatMap(c => c.requiresUse ?? []),
         key: "set:" + candidates.map(c => c.key).sort().join("|"),
         unmet: candidates.some(c => c.unmet), unknownTotal: candidates.some(c => c.unknownTotal),
         requirements: candidates.flatMap(c => c.requirements),

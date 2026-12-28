@@ -1,11 +1,11 @@
 import traditional from "./gear-zh.js?v=20261228-1";
-import { changePlayer, describeSetup } from "./trial-setup.js?v=20261228-1";
+import { changePlayer, describeSetup } from "./trial-setup.js?v=20261228-2";
 import { skillTrials } from "./rotation-candidates.js?v=20261228-1";
-import { supplyTrials } from "./supply-candidates.js?v=20261228-1";
-import { crateTrials } from "./crate-candidates.js?v=20261228-1";
-import { GEAR_SLOTS, listGear, withOffhand } from "./gear-candidates.js?v=20261228-1";
-import { runGear } from "./gear-runner.js?v=20261228-1";
-import { skills, metricsFor, lowerBetter, combine, shortlist, diff, rankRows, payback, toCSV } from "./gear-analysis.js?v=20261228-1";
+import { supplyTrials } from "./supply-candidates.js?v=20261228-2";
+import { crateTrials } from "./crate-candidates.js?v=20261228-2";
+import { GEAR_SLOTS, listGear, withOffhand } from "./gear-candidates.js?v=20261228-2";
+import { runGear } from "./gear-runner.js?v=20261228-2";
+import { skills, metricsFor, lowerBetter, combine, shortlist, diff, rankRows, payback, toCSV } from "./gear-analysis.js?v=20261228-2";
 
 const el = id => document.getElementById(id);
 const HOUR = 3.6e12;
@@ -222,6 +222,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
     }
     function rebuild() {
         options.totalLevel = Number(filters.total) || undefined;
+        options.keepSupplies = categories.food || categories.coffee;
         let list = categories.gear ? listGear(target(), items, options) : [];
         const one = list.find(c => c.changes[0].slot === "main_hand");
         const pairs = one && twoHand() ? withOffhand(target(),items,one,options) : [];
@@ -339,7 +340,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
         const started = performance.now();
         const id = append ? report.id : playerId;
         const seedOffset = append ? report.seedOffset : retest ? report.seedOffset + report.rounds : 0;
-        const next = { id, hours, rounds, seedOffset, rows:[], base:null, market:null, stopped:false, total:candidates.length };
+        const next = { id, hours, rounds, seedOffset, rows:[], base:null, market:null, stopped:false, total:candidates.length, unused:0 };
         const halt = () => job.abort();
         content.replaceChildren(div("ga-progress",text,bar,status,preview,sub(t("noise"))));
         footer.replaceChildren(div("ga-grow",name(id)+" · "+context+" · "+hours+" h × "+rounds),button("gearStop",t("stop"),halt,"ga-button ga-stop"));
@@ -365,6 +366,10 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
                         next.base = r;
                         text.textContent = t("working");
                         preview.replaceChildren(div("",t("base")+" · "+fmt(r.stats.dps)+" DPS · "+fmt(r.stats.xp,0)+" "+metric("xp")));
+                        return;
+                    }
+                    if (r.candidate.requiresUse?.some(id => !(r.usage[id] > 0))) {
+                        next.unused++;
                         return;
                     }
                     r.quote = next.market.quote(r.candidate);
@@ -400,6 +405,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
         else setup();
         if (failure) message(failure,true);
         else if (next.stopped && !next.rows.length) message(t("stopped"));
+        else if (next.unused && !next.rows.length) message(t("unusedCoffee"));
     }
     function deltaText(key, before, after, abbreviated=false) {
         const value = diff(before,after);
@@ -452,7 +458,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
         });
         const toolbar = div("ga-controls",
             div("ga-grow",node("strong","",name(report.id)+" · "+report.hours+" h × "+report.rounds+" "+(report.rounds===1 && i18n.language.startsWith("en") ? "round" : t("round"))),
-                sub(t("tried")+" "+report.rows.length+" / "+report.total)),
+                sub(t("tried")+" "+(report.rows.length+report.unused)+" / "+report.total)),
             label(t("goal"),goal), label(t("budget"),budget), search,
             button("gearExport",t("export"),exportReport));
         const scroll = div("ga-scroll ga-list");
@@ -465,6 +471,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
         const notes = div("ga-notes",sub(t("noise")),mode==="maze"?null:sub(t(hasGear?"priceHint":"supplyHint")),mode==="maze"&&!hasGear?null:sub(market));
         if (!hasGear) toolbar.querySelector("#gearBudget").parentElement.hidden=true;
         if (mode==="maze") notes.append(sub(t("mazeSupplyHint")));
+        if (report.unused) notes.append(sub(t("unusedCoffee")+" × "+report.unused));
         content.replaceChildren(div("ga-report",toolbar,banner,div("ga-rowhelp",t("sort")+" "+t("detailHint")),scroll,notes));
         renderRows();
     }

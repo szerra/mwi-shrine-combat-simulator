@@ -102,6 +102,20 @@ test("combinations preserve requirements, disabled slots and an order-independen
     assert.equal(combine([belt, item("belt", "other")]), null);
 });
 
+test("manual and automatic combinations keep every new supply within pouch capacity", () => {
+    const pouch = {...item("pouch","small"),capacity:{food:2,drinks:1}};
+    const coffee = { ...item("coffee","boss"),changes:[],setup:{drinks:[gear("one"),gear("two"),null]},requiresUse:["/items/two"] };
+    const food = { ...item("food","early"),changes:[],setup:{food:[gear("cake"),null,gear("pear")]} };
+    for (const trial of [coffee,food]) {
+        assert.equal(combine([pouch,trial]),null);
+        assert.equal(combine([trial,pouch]),null);
+        assert.deepEqual(shortlist([trial,pouch].map(candidate=>({candidate,gain:1,quote:{cost:0}}))),[trial]);
+    }
+    const good = combine([coffee,food,{...pouch,capacity:{food:3,drinks:2}}]);
+    assert.deepEqual(good.requiresUse,coffee.requiresUse);
+    assert.equal(combine([coffee,{...pouch,capacity:{food:1,drinks:3},inactive:{food:1}}]),null);
+});
+
 test("conflicting hand changes cannot form a set even when the off-hand was empty", () => {
     const off = item("off_hand", "orb");
     assert.equal(combine([switchToStaff, off]), null);

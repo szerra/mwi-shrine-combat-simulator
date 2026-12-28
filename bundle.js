@@ -7455,7 +7455,7 @@ updateUI();
 // Keep the Webpack bootstrap independently loadable by the data verification tests.
 import { createRunHistory } from "./js/simulation-history.js?v=20261227-1";
 import { createEconomyPanel } from "./js/economy-panel.js?v=20261228-1";
-import { initGearAdvisor } from "./js/gear-advisor.js?v=20261228-1";
-import { editProfile } from "./js/trial-setup.js?v=20261228-1";
+import { initGearAdvisor } from "./js/gear-advisor.js?v=20261228-2";
+import { editProfile } from "./js/trial-setup.js?v=20261228-2";
 import { dungeonRewardRates } from "./js/dungeon-economy.js?v=20261227-1";
 import { levelPenalty } from "./js/simulation-economy.js?v=20261227-1";

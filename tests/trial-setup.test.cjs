@@ -22,23 +22,24 @@ const profile = {
     triggerMap:{[old.hrid]:[buff],[heal.hrid]:[buff]},
 };
 
-test("a combined skill, food and coffee trial keeps levels and can disable a drink without editing the baseline",async()=>{
+test("a combined skill, food and coffee trial keeps levels and replaces a drink without editing the baseline",async()=>{
     const {combine} = await gear;
     const {editProfile,changePlayer} = await api;
     const before = structuredClone({player,profile});
+    const next = slot("/items/lucky_coffee");
     const set = combine([trial("skill",{abilities:[null,cleave,heal,null,null]}),
-        trial("coffee",{drinks:[null,null,null]}),trial("food",{food:[food,null,null]})]);
+        trial("coffee",{drinks:[next,null,null]}),trial("food",{food:[food,null,null]})]);
     const dto = changePlayer(player,set,{});
     assert.deepEqual(dto.abilities[1],cleave);
     assert.deepEqual(dto.abilities[2],heal);
-    assert.equal(dto.drinks[0],null);
+    assert.deepEqual(dto.drinks[0],next);
     assert.equal(dto.food[0].triggers[0].value,420);
     const edited=editProfile(profile,set,player);
     assert.equal(edited.abilities[1].level,"60");
     assert.equal(edited.abilities[2].level,"40");
     assert.deepEqual(edited.abilities[4],profile.abilities[4]);
     assert.deepEqual(edited.food[combat][1],profile.food[combat][1]);
-    assert.equal(edited.drinks[combat][0].itemHrid,"");
+    assert.equal(edited.drinks[combat][0].itemHrid,next.hrid);
     assert.deepEqual(edited.triggerMap[food.hrid],[{...buff,value:420}]);
     assert.deepEqual(edited.guildBuffs,profile.guildBuffs);
     assert.deepEqual({player,profile},before);
@@ -55,11 +56,22 @@ test("applying only a trigger trial preserves every unselected category",async()
     assert.match(note.trigger,/480/);
 });
 
-test("a combined pouch and supply trial respects the new capacity, with no stale food in cleared slots",async()=>{
+test("reject full, partial or crate removals in simulation and on apply",async()=>{
+    const {changePlayer,editProfile}=await api;
+    for (const setup of [{food:[null,null,null]}, {food:[null,food,null]}, {drinks:[]},
+        {drinks:[{hrid:""},null,null]}, {coffeeCrate:""}, {foodCrate:""}]) {
+        const c = trial("food",setup);
+        assert.throws(()=>changePlayer(player,c,{}),RangeError);
+        assert.equal(editProfile(profile,c,player),null);
+    }
+});
+
+test("a combined pouch and supply trial retains both the active item and the newly unlocked one",async()=>{
     const {changePlayer}=await api;
     const items = {bag:{equipmentDetail:{type:"/equipment_types/pouch",combatStats:{foodSlots:1,drinkSlots:0}}}};
     const changes = [{slot:"pouch",before:null,after:{hrid:"bag",enhancementLevel:0}}];
-    const dto=changePlayer(player,{changes,setup:{food:[null,null,null]}},items);
-    assert.deepEqual(dto.food,[null,food,null]);
+    const dto=changePlayer(player,{changes,setup:{food:[old,null,null]}},items);
+    assert.deepEqual(dto.food,[old,food,null]);
     assert.deepEqual(dto.drinks,[coffee,null,null]);
+    assert.throws(()=>changePlayer(player,{changes,setup:{food:[old,null,food]}},items),RangeError);
 });

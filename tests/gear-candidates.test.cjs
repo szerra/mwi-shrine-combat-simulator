@@ -161,6 +161,9 @@ test("shrinking capacity preserves slot positions and never edits the original s
     assert.deepEqual(swapGear(player, belt, items).slottedTalismans, [{ slotIndex: 2, modifiers: [] }]);
     const pouch = find(list, "small_pouch");
     assert.deepEqual(pouch.inactive, { talismans: 0, food: 1, drinks: 1 });
+    const safe = listGear(player, items, {keepSupplies:true});
+    assert.ok(safe.length && safe.every(c => !c.inactive.food && !c.inactive.drinks));
+    assert.deepEqual(pouch.capacity, {food:2,drinks:1});
     const next = swapGear(player, pouch, items);
     assert.deepEqual(next.food, [null, item("apple"), null]);
     assert.deepEqual(next.drinks, [item("coffee"), null, null]);

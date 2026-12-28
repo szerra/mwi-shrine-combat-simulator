@@ -157,13 +157,14 @@ if (!isMainThread) {
             return rows;
         }
         const initial = { crates: [tea, coffee] };
-        const remove = crateTrials(initial, "coffee").find(c => c.setup.coffeeCrate === "");
+        const upgraded = "/items/expert_coffee_crate";
+        const replace = crateTrials(initial, "coffee").find(c => c.setup.coffeeCrate === upgraded);
         const add = crateTrials(initial, "food").find(c => c.setup.foodCrate === food);
-        const both = combine([remove, add]);
-        const sweep = await simulate(initial.crates, [both, remove, { key: "same", setup: {} }]);
+        const both = combine([replace, add]);
+        const sweep = await simulate(initial.crates, [both, replace, { key: "same", setup: {} }]);
         assert.deepEqual(sweep.base, sweep.same);
-        assert.deepEqual(sweep[both.key], (await simulate([tea, food], [])).base);
-        assert.deepEqual(sweep[remove.key], (await simulate([tea], [])).base);
+        assert.deepEqual(sweep[both.key], (await simulate([tea, upgraded, food], [])).base);
+        assert.deepEqual(sweep[replace.key], (await simulate([tea, upgraded], [])).base);
         assert.notDeepEqual(sweep[both.key], sweep.base);
     });
 

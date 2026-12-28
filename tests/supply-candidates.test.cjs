@@ -46,7 +46,7 @@ test("bounded, reproducible trials use real combat DTOs and never change the par
         assert.ok(trials.length >= 20 && trials.length <= 35);
         assert.equal(new Set(trials.map(c => c.key)).size, trials.length);
         assert.deepEqual(trials.map(c => c.key), supplyTrials(p, data, kind).map(c => c.key));
-        assert.ok(trials.some(c => c.strategy === "off" && c.setup[field].every(v => !v)));
+        assert.ok(trials.every(c => c.strategy !== "off" && c.setup[field].every(v => v?.hrid)));
         for (const c of trials) {
             assert.deepEqual(c.changes, []);
             assert.deepEqual(Object.keys(c.setup), [field]);
@@ -68,6 +68,38 @@ test("bounded, reproducible trials use real combat DTOs and never change the par
     assert.deepEqual(p, copy);
 });
 
+test("every occupied position survives sparse loadouts, including a gap before the last slot", () => {
+    for (const kind of ["food", "coffee"]) {
+        const field = kind === "food" ? "food" : "drinks";
+        for (let mask = 1; mask < 8; mask++) {
+            const p = player();
+            p[field] = p[field].map((v,i) => mask & (1 << i) ? v : null);
+            const trials = supplyTrials(p,data,kind);
+            assert.ok(trials.length);
+            for (const c of trials) {
+                assert.ok(p[field].every((v, i) => !v || c.setup[field][i]?.hrid), c.key);
+            }
+        }
+    }
+});
+
+test("starter characters can reach new default food thresholds while alive", () => {
+    const p = player();
+    p.staminaLevel = p.intelligenceLevel = 1;
+    p.food.fill(null);
+    const trials = supplyTrials(p,data,"food");
+    assert.ok(trials.some(c => c.strategy === "swap"));
+    for (const c of trials) {
+        const restored = restore({ ...p, ...c.setup });
+        const d = restored.combatDetails;
+        d.currentHitpoints = 1;
+        d.currentManapoints = 0;
+        for (const item of restored.food.filter(Boolean)) {
+            assert.ok(item.shouldTrigger(0, restored, null, [restored], []), item.hrid);
+        }
+    }
+});
+
 test("pouch limits, empty active slots, and disabled profile slots stay distinct", () => {
     const p = player();
     p.equipment["/equipment_types/pouch"] = gear("small_pouch");
@@ -79,6 +111,8 @@ test("pouch limits, empty active slots, and disabled profile slots stay distinct
     assert.ok(foods.some(c => c.setup.food[1]));
     assert.ok(foods.every(c => !c.setup.food[2] && c.setup.food[0]));
     assert.ok(drinks.length && drinks.every(c => c.setup.drinks[0] && !c.setup.drinks[1] && !c.setup.drinks[2]));
+    assert.ok(foods.every(c => !c.setup.food.some(x => x?.hrid === p.configuredFood[2].hrid)));
+    assert.ok(drinks.every(c => !p.configuredDrinks.slice(1).some(x => x.hrid === c.setup.drinks[0].hrid)));
     const none = { ...data, combatDetails: () => ({ combatStats: { foodSlots: 0 } }) };
     assert.deepEqual(supplyTrials(p, none, "food"), []);
 });
@@ -131,6 +165,35 @@ test("early and late HP/MP plans fire at the indicated absolute missing amount, 
     }
     assert.ok(foods.some(c => c.strategy === "early" && c.setup.food[0].triggers[0].value === 280
         && c.setup.food[1].triggers[0].value === 350 && c.setup.food[2].triggers[0].value === 210));
+});
+
+test("even full loadouts include individual swaps that retain both other items and their conditions", () => {
+    const p = player();
+    for (const [kind,key] of [["food","food"], ["coffee","drinks"]]) {
+        p[key].forEach(item => {item.triggers = [];});
+        const trials = supplyTrials(p,data,kind);
+        for (const [i,item] of p[key].entries()) {
+            assert.ok(trials.some(t => t.strategy === "swap" && t.setup[key][i].hrid !== item.hrid &&
+                t.setup[key].every((v,j) => j === i || (v.hrid === p[key][j].hrid && !v.triggers.length))));
+        }
+    }
+});
+
+test("individual coffee conditions leave the other two custom triggers intact", () => {
+    const p = player();
+    p.drinks[1].triggers = [];
+    const trials = supplyTrials(p, data, "coffee");
+    for (const strategy of ["crowd", "boss"]) {
+        for (const [i, item] of p.drinks.entries()) {
+            const c = trials.find(t => t.strategy === strategy && t.requiresUse.length === 1 && t.requiresUse[0] === item.hrid);
+            assert.ok(c);
+            c.setup.drinks.forEach((v,j) => {
+                assert.equal(v.hrid, p.drinks[j].hrid);
+                if (i !== j) assert.deepEqual(structuredClone(v.triggers),p.drinks[j].triggers);
+                else assert.equal(v.triggers.length,2);
+            });
+        }
+    }
 });
 
 test("coffee thresholds require a living crowd or a targeted boss and still guard active buffs", () => {

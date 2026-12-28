@@ -1,5 +1,5 @@
 import { summarizeArea } from "./simulation-history.js?v=20261227-1";
-import { replaceCrates } from "./crate-candidates.js?v=20261228-1";
+import { replaceCrates } from "./crate-candidates.js?v=20261228-2";
 
 // Preserve missing prices and undefined rates. Averaging only the profitable
 // or completed rounds would give a biased comparison.

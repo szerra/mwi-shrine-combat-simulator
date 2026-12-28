@@ -69,7 +69,7 @@ function changesFor(player, location, after) {
 
 export function listGear(player, items, {
     slot = "all", style = "same", wearable = true, level = "same", includeEnhance = true,
-    totalLevel = player.totalLevel,
+    totalLevel = player.totalLevel, keepSupplies = false,
 } = {}) {
     const target = level === "same" ? null : Number(level);
     if (target !== null && !validLevel(target)) throw new RangeError("Enhancement must be 0–20");
@@ -93,6 +93,8 @@ export function listGear(player, items, {
         const requirements = (detail.levelRequirements ?? []).map(check);
         const unmet = requirements.some(r => r.actual !== null && r.actual < r.level);
         if (wearable && unmet) continue;
+        const inactive = inactiveSlots(player, location, detail.combatStats);
+        if (keepSupplies && (inactive.food || inactive.drinks)) continue;
         const before = gear(name === "weapon" ? weapon : equipped(player, location));
         const current = before?.enhancementLevel ?? 0;
         const sameItem = before?.hrid === item.hrid;
@@ -107,7 +109,11 @@ export function listGear(player, items, {
                 kind: sameItem ? "enhance" : "replace", itemLevel: item.itemLevel ?? 0,
                 changes: changesFor(player, location, after), requirements, unmet,
                 unknownTotal: requirements.some(r => r.actual === null),
-                inactive: inactiveSlots(player, location, detail.combatStats),
+                inactive,
+                ...(location === "pouch" ? { capacity: {
+                    food: 1 + (detail.combatStats.foodSlots ?? 0),
+                    drinks: 1 + (detail.combatStats.drinkSlots ?? 0),
+                } } : {}),
             });
         }
     }

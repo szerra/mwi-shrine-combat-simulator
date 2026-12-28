@@ -1,8 +1,15 @@
-import { changeLoadout } from "./gear-analysis.js?v=20261228-1";
-import { swapGear } from "./gear-candidates.js?v=20261228-1";
+import { changeLoadout } from "./gear-analysis.js?v=20261228-2";
+import { swapGear } from "./gear-candidates.js?v=20261228-2";
 
 const combat = "/action_types/combat";
+function keepsSupplies(player, setup) {
+    return ["food", "drinks"].every(key => !(key in setup) || (Array.isArray(setup[key]) &&
+        !player[key]?.some((entry, i) => entry && !setup[key][i]?.hrid))) &&
+        ["foodCrate", "coffeeCrate"].every(key => !(key in setup) || !!setup[key]);
+}
+
 export function changePlayer(player, candidate, items) {
+    if (!keepsSupplies(player, candidate.setup ?? {})) throw new RangeError("Cannot remove active supplies");
     const { abilities, food, drinks } = candidate.setup ?? {};
     const configured = { ...player };
     if (abilities) configured.abilities = abilities;
@@ -11,9 +18,11 @@ export function changePlayer(player, candidate, items) {
     for (const [key, entries, remembered] of [["food", food, "configuredFood"], ["drinks", drinks, "configuredDrinks"]]) {
         if (!entries) continue;
         configured[key] = entries;
-        configured[remembered] = (player[remembered] ?? entries).map((x,i) => entries[i] ?? (player[key][i] ? null : x));
+        configured[remembered] = (player[remembered] ?? entries).map((x,i) => entries[i] ?? x);
     }
-    return swapGear(configured, candidate, items);
+    const next = swapGear(configured, candidate, items);
+    if ((food || drinks) && !keepsSupplies(configured, next)) throw new RangeError("Insufficient pouch capacity");
+    return next;
 }
 
 function cleanTriggers(triggers) {
@@ -24,6 +33,7 @@ function cleanTriggers(triggers) {
 // Persist only slots participating in the trial. A disabled slot may still
 // hold a configured item or ability, so an inactive null isn't a delete.
 export function editProfile(source, candidate, original) {
+    if (!keepsSupplies(original, candidate.setup ?? {})) return null;
     const profile = structuredClone(source);
     const equipment = changeLoadout(profile.player.equipment, candidate.changes);
     if (!equipment) return null;
@@ -34,9 +44,9 @@ export function editProfile(source, candidate, original) {
         const skills = key === "abilities";
         const slots = skills ? profile.abilities : profile[key][combat];
         setup[key].forEach((entry,i) => {
-            if (!entry && !original[key][i]) return;
+            if (!entry && (!skills || !original[key][i])) return;
             if (skills) slots[i] = { abilityHrid:entry?.hrid ?? "", level:String(entry?.level ?? 1) };
-            else slots[i] = { itemHrid:entry?.hrid ?? "" };
+            else slots[i] = { itemHrid:entry.hrid };
             if (entry) profile.triggerMap[entry.hrid] = cleanTriggers(entry.triggers);
         });
     }

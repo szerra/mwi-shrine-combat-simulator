@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, "..");
 const scriptPath = path.join(root, "MWI-Shrine-Simulator-Bridge.user.js");
 const source = fs.readFileSync(scriptPath, "utf8");
 
-assert.match(source, /@version\s+1\.0\.5\b/);
+assert.match(source, /@version\s+1\.0\.6\b/);
 assert.match(source, /characterGuildBuffLevelMap/);
 assert.match(source, /神龕戰鬥模擬器/);
 assert.match(source, /https:\/\/szerra\.github\.io\/mwi-shrine-combat-simulator\//);

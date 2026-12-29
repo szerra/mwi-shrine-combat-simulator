@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         MWI 神龕模擬器橋接器
 // @namespace    https://github.com/szerra/mwi-shrine-combat-simulator
-// @version      1.0.5
-// @description  在遊戲內開啟神龕模擬器，匯入角色與隊友的裝備、技能、符石、迷宮升級和個人戰鬥神龕。
+// @version      1.0.6
+// @description  神龕模擬器優先匯入隊伍戰鬥配裝、符石、技能與補給，保留個人等級、房屋和神龕。
 // @author       Szerra adaptation; importer based on MWITools by bot7420, shykai, Stella
 // @license      CC-BY-NC-SA-4.0
 // @icon         https://www.milkywayidle.com/favicon.svg
@@ -31,7 +31,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "1.0.5";
+  const VERSION = "1.0.6";
   const PREFIX = "mwiShrineBridge_";
   const SIMULATOR_URL = "https://szerra.github.io/mwi-shrine-combat-simulator/";
   const GAME_SOCKET_HOSTS = [
@@ -117,8 +117,8 @@ function updatePersistentImportButton(button, prefix) {
       : `${prefix} | Character ${characterTime}`
     : prefix;
   button.title = runtime.config.isZH
-    ? `資料不會自動過期。角色：${characterTime || "尚未載入"}；隊友最舊：${profileTime || "無隊友快取"}；戰鬥快照：${battleTime || "無"}。重新整理遊戲頁面才更新角色與隊伍；重新開啟隊友名片才更新該隊友。`
-    : `Data does not expire automatically. Character: ${characterTime || "not loaded"}; oldest teammate: ${profileTime || "no teammate cache"}; battle snapshot: ${battleTime || "none"}. Refresh the game to update the character and party; reopen a teammate profile to update that teammate.`;
+    ? `資料不會自動過期。角色：${characterTime || "尚未載入"}；隊友最舊：${profileTime || "無隊友快取"}；戰鬥快照：${battleTime || "無"}。重新整理遊戲頁面才更新角色與隊伍；在我的隊伍分別查看個人資料和配裝後再匯入。`
+    : `Data does not expire automatically. Character: ${characterTime || "not loaded"}; oldest teammate: ${profileTime || "no teammate cache"}; battle snapshot: ${battleTime || "none"}. Refresh the game to update the character and party; open each teammate's profile and party loadout before importing.`;
 }
 
 function readGuildBuffLevelValue(value) {
@@ -367,9 +367,8 @@ async function importDataForAmvoidguy(button) {
     difficultyTier,
     isZoneDungeon,
     isParty,
+    partySources,
   ] = constructGroupExportObj();
-  console.log(exportObj);
-  console.log(playerIDs);
 
   document.querySelector(`a#group-combat-tab`).click();
   const importInputElem = document.querySelector(
@@ -467,6 +466,7 @@ async function importDataForAmvoidguy(button) {
     button,
     runtime.config.isZH ? "已匯入" : "Imported",
   );
+  renderPartySources(button, partySources);
   if (!isParty) {
     setTimeout(() => {
       document.querySelector(`button#buttonStartSimulation`).click();
@@ -500,6 +500,7 @@ function constructGroupExportObj() {
   exportObj[5] = BLANK_PLAYER_JSON;
 
   let isParty = false;
+  const partySources = [];
   const playerIDs = [
     "Player 1",
     "Player 2",
@@ -534,58 +535,8 @@ function constructGroupExportObj() {
     }
   } else {
     isParty = true;
-    let i = 1;
-    for (const member of Object.values(characterObj.partyInfo.partySlotMap)) {
-      if (member.characterID) {
-        if (String(member.characterID) === String(characterObj.character.id)) {
-          exportObj[i] = JSON.stringify(
-            constructSelfPlayerExportObjFromInitCharacterData(
-              characterObj,
-              clientObj,
-            ),
-          );
-          playerIDs[i - 1] = characterObj.character.name;
-          importedPlayerPositions[i - 1] = true;
-        } else {
-          const profileList = storedProfileList.filter(
-            (item) => String(item?.characterID) === String(member.characterID),
-          );
-          if (profileList.length !== 1) {
-            console.log(
-              runtime.config.isZH
-                ? `[MWI 神龕橋接器] 找不到角色 ${member.characterID} 的已保存资料。`
-                : `[MWI 神龕橋接器] Cannot find a saved profile for character ${member.characterID}.`,
-            );
-            playerIDs[i - 1] = runtime.config.isZH
-              ? "需要点开资料"
-              : "Open profile in game";
-            i++;
-            continue;
-          }
-          const profile = profileList[0];
-
-          const battlePlayerList = (battleObj?.players ?? []).filter(
-            (item) =>
-              String(item?.character?.id) === String(member.characterID),
-          );
-          let battlePlayer = null;
-          if (battlePlayerList.length === 1) {
-            battlePlayer = battlePlayerList[0];
-          }
-
-          exportObj[i] = JSON.stringify(
-            constructPlayerExportObjFromStoredProfile(
-              profile,
-              clientObj,
-              battlePlayer,
-            ),
-          );
-          playerIDs[i - 1] = profile.characterName;
-          importedPlayerPositions[i - 1] = true;
-        }
-      }
-      i++;
-    }
+    importPartyMembers(characterObj, clientObj, storedProfileList, battleObj,
+      exportObj, playerIDs, importedPlayerPositions, partySources);
 
     // Zone
     zone = characterObj.partyInfo?.party?.actionHrid;
@@ -601,12 +552,14 @@ function constructGroupExportObj() {
     difficultyTier,
     isZoneDungeon,
     isParty,
+    partySources,
   ];
 }
 
 function constructSelfPlayerExportObjFromInitCharacterData(
   characterObj,
   clientObj,
+  fromParty = false,
 ) {
   const playerObj = {};
   playerObj.player = {};
@@ -630,6 +583,78 @@ function constructSelfPlayerExportObjFromInitCharacterData(
     }
   }
 
+  if (!fromParty) useWornCombat(playerObj, characterObj, clientObj);
+
+  // HouseRooms
+  playerObj.houseRooms = {};
+  for (const house of Object.values(characterObj.characterHouseRoomMap)) {
+    playerObj.houseRooms[house.houseRoomHrid] = house.level;
+  }
+
+  // Achievements
+  playerObj.achievements = {};
+  for (const achievement of Object.values(characterObj.characterAchievements)) {
+    playerObj.achievements[achievement.achievementHrid] =
+      achievement.isCompleted;
+  }
+
+  applyCombatProfile(playerObj, characterObj, clientObj, characterObj.character.id);
+
+  return playerObj;
+}
+
+function constructPlayerExportObjFromStoredProfile(
+  profile,
+  clientObj,
+  battlePlayer,
+  fromParty = false,
+) {
+  const playerObj = {};
+  playerObj.player = {};
+
+  // Levels
+  for (const skill of profile.profile.characterSkills) {
+    if (skill.skillHrid.includes("stamina")) {
+      playerObj.player.staminaLevel = skill.level;
+    } else if (skill.skillHrid.includes("intelligence")) {
+      playerObj.player.intelligenceLevel = skill.level;
+    } else if (skill.skillHrid.includes("attack")) {
+      playerObj.player.attackLevel = skill.level;
+    } else if (skill.skillHrid.includes("melee")) {
+      playerObj.player.meleeLevel = skill.level;
+    } else if (skill.skillHrid.includes("defense")) {
+      playerObj.player.defenseLevel = skill.level;
+    } else if (skill.skillHrid.includes("ranged")) {
+      playerObj.player.rangedLevel = skill.level;
+    } else if (skill.skillHrid.includes("magic")) {
+      playerObj.player.magicLevel = skill.level;
+    }
+  }
+
+  if (!fromParty) useProfileCombat(playerObj, profile, clientObj, battlePlayer);
+
+  // HouseRooms
+  playerObj.houseRooms = {};
+  for (const house of Object.values(profile.profile.characterHouseRoomMap ?? {})) {
+    playerObj.houseRooms[house.houseRoomHrid] = house.level;
+  }
+
+  // Achievements
+  playerObj.achievements = {};
+  for (const achievement of Object.values(
+    profile.profile.characterAchievements ?? [],
+  )) {
+    playerObj.achievements[achievement.achievementHrid] =
+      achievement.isCompleted;
+  }
+
+  // Only the matching profile_shared record can supply this teammate's bonuses.
+  applyCombatProfile(playerObj, profile.profile, clientObj, profile.characterID);
+
+  return playerObj;
+}
+
+function useWornCombat(playerObj, characterObj, clientObj) {
   // Items
   playerObj.player.equipment = [];
   for (const item of characterObj.characterItems) {
@@ -722,52 +747,9 @@ function constructSelfPlayerExportObjFromInitCharacterData(
     ...characterObj.abilityCombatTriggersMap,
     ...characterObj.consumableCombatTriggersMap,
   };
-
-  // HouseRooms
-  playerObj.houseRooms = {};
-  for (const house of Object.values(characterObj.characterHouseRoomMap)) {
-    playerObj.houseRooms[house.houseRoomHrid] = house.level;
-  }
-
-  // Achievements
-  playerObj.achievements = {};
-  for (const achievement of Object.values(characterObj.characterAchievements)) {
-    playerObj.achievements[achievement.achievementHrid] =
-      achievement.isCompleted;
-  }
-
-  applyCombatProfile(playerObj, characterObj, clientObj, characterObj.character.id);
-
-  return playerObj;
 }
 
-function constructPlayerExportObjFromStoredProfile(
-  profile,
-  clientObj,
-  battlePlayer,
-) {
-  const playerObj = {};
-  playerObj.player = {};
-
-  // Levels
-  for (const skill of profile.profile.characterSkills) {
-    if (skill.skillHrid.includes("stamina")) {
-      playerObj.player.staminaLevel = skill.level;
-    } else if (skill.skillHrid.includes("intelligence")) {
-      playerObj.player.intelligenceLevel = skill.level;
-    } else if (skill.skillHrid.includes("attack")) {
-      playerObj.player.attackLevel = skill.level;
-    } else if (skill.skillHrid.includes("melee")) {
-      playerObj.player.meleeLevel = skill.level;
-    } else if (skill.skillHrid.includes("defense")) {
-      playerObj.player.defenseLevel = skill.level;
-    } else if (skill.skillHrid.includes("ranged")) {
-      playerObj.player.rangedLevel = skill.level;
-    } else if (skill.skillHrid.includes("magic")) {
-      playerObj.player.magicLevel = skill.level;
-    }
-  }
-
+function useProfileCombat(playerObj, profile, clientObj, battlePlayer) {
   // Items
   playerObj.player.equipment = [];
   if (profile.profile.wearableItemMap) {
@@ -956,26 +938,262 @@ function constructPlayerExportObjFromStoredProfile(
       ...profile.profile.consumableCombatTriggersMap,
     };
   }
+}
 
-  // HouseRooms
-  playerObj.houseRooms = {};
-  for (const house of Object.values(profile.profile.characterHouseRoomMap)) {
-    playerObj.houseRooms[house.houseRoomHrid] = house.level;
+// Official party and guild-trial views return the same loadout_shared envelope.
+// Observe the game's own request only. Nothing here requests or equips a loadout.
+const COMBAT_ACTION = "/action_types/combat";
+let pendingViews = new WeakMap();
+const activeViews = new Set();
+const VIEW_WINDOW_MS = 30000;
+
+function isGameSocket(socket) {
+  const url = socket?.url?.split?.("?")[0];
+  return GAME_SOCKET_HOSTS.some(host => url === "wss://" + host);
+}
+
+function partySlotKey(character, id) {
+  const info = character?.partyInfo;
+  const slot = Object.values(info?.partySlotMap ?? {}).find(m => String(m?.characterID) === id);
+  if (!slot || !info.party || !character.character?.id) return null;
+  const { party } = info;
+  return JSON.stringify([String(character.character.id), String(party.id ?? ""),
+    party.actionHrid, party.difficultyTier, id, String(slot.characterLoadoutID ?? "")]);
+}
+
+function resetPartyLoadouts() {
+  pendingViews = new WeakMap();
+  activeViews.clear();
+  saveJson("party_loadouts", []);
+}
+
+function prunePartyLoadouts(character) {
+  const records = readJson("party_loadouts", []);
+  const active = records.filter(r => r.key === partySlotKey(character, r.id));
+  if (records.length !== active.length) saveJson("party_loadouts", active);
+  // Discard in-flight views for removed or changed slots, even if rejoined
+  // before a reply arrives. Keep requests for unaffected party members.
+  for (const view of activeViews) {
+    if (view.key !== partySlotKey(character, view.id)) view.valid = false;
+  }
+}
+
+function recentViews(socket) {
+  const cutoff = Date.now() - VIEW_WINDOW_MS;
+  for (const view of activeViews) if (view.time < cutoff) activeViews.delete(view);
+  return (pendingViews.get(socket) ?? []).filter(v => activeViews.has(v));
+}
+
+function noteView(socket, data) {
+  const id = String(data.characterId ?? "");
+  if (!id) return;
+  const character = readJson("init_character_data");
+  const key = partySlotKey(character, id);
+  if (!key) return;
+  const name = character.partyInfo.sharableCharacterMap?.[id]?.name;
+  const views = recentViews(socket);
+  const view = { id, key, name, time: Date.now(), context: data.context, valid: true };
+  // No response context is provided. If two contexts overlap for the same
+  // character, accepting either response could mislabel a guild-trial setup.
+  for (const existing of views) {
+    if (existing.id === id && (existing.context !== view.context || existing.key !== key)) {
+      existing.valid = view.valid = false;
+    }
+  }
+  activeViews.add(view);
+  views.push(view);
+  pendingViews.set(socket, views);
+}
+
+function observePartyRequests() {
+  const prototype = pageWindow.WebSocket?.prototype;
+  const send = prototype?.send;
+  if (typeof send !== "function") return;
+  prototype.send = function (message) {
+    const result = Reflect.apply(send, this, arguments);
+    try {
+      if (typeof message === "string" && message.includes('"view_loadout"') && isGameSocket(this)) {
+        const request = JSON.parse(message);
+        if (request.type === "view_loadout" && request.viewLoadoutData) noteView(this, request.viewLoadoutData);
+      }
+    } catch {
+      // A bridge storage or parser failure must never break the native send.
+    }
+    return result;
+  };
+}
+
+function savePartyLoadout(socket, payload) {
+  const l = payload.loadout;
+  if (!socket || !l) return;
+  const name = l.sharableCharacter?.name;
+  const parts = [...Object.values(l.wearableItemMap ?? {}), ...(l.equippedAbilities ?? []),
+    ...(l.combatConsumables ?? []), ...(l.slottedTalismans ?? [])];
+  const owners = new Set(parts.map(p => p?.characterID).filter(Boolean).map(String).filter(id => id !== "0"));
+  const [owner] = owners;
+  const views = recentViews(socket);
+  const view = views.find(v => owner ? owner === v.id : name && name === v.name);
+  if (!view) return;
+  activeViews.delete(view);
+  if (!view.valid || view.context !== "party" || owners.size > 1 || (view.name && name !== view.name)) return;
+  if ((payload.context ?? l.context ?? "party") !== "party") return;
+  const { id, key } = view;
+  if (key !== partySlotKey(readJson("init_character_data"), id)) return;
+  const records = readJson("party_loadouts", []).filter(r => r.id !== id);
+  if (l.hasLoadout && l.actionTypeHrid === COMBAT_ACTION && l.wearableItemMap) {
+    // Only keep the fields needed for this player's combat setup.
+    const { wearableItemMap, missingItemLocationHridMap, equippedAbilities, slottedTalismans,
+      combatConsumables, abilityCombatTriggersMap, consumableCombatTriggersMap } = l;
+    records.push({ id, key, name, timestamp: Date.now(), wearableItemMap, missingItemLocationHridMap,
+      equippedAbilities, slottedTalismans, combatConsumables, abilityCombatTriggersMap, consumableCombatTriggersMap });
+  }
+  // An explicit empty or noncombat selection supersedes an older combat view.
+  saveJson("party_loadouts", records);
+}
+
+function applyPartyCombat(player, record, client) {
+  const missing = new Set(Object.keys(record.missingItemLocationHridMap ?? {})
+    .filter(key => record.missingItemLocationHridMap[key]));
+  const equipment = [];
+  for (const [slot, item] of Object.entries(record.wearableItemMap)) {
+    if (!item?.itemHrid) continue;
+    const location = item.itemLocationHrid || slot;
+    if (missing.has(slot) || missing.has(location)) continue;
+    if (item.count === 0) {
+      missing.add(slot);
+      continue;
+    }
+    equipment.push({ itemLocationHrid: location, itemHrid: item.itemHrid,
+      enhancementLevel: item.enhancementLevel ?? 0 });
+  }
+  player.player.equipment = equipment;
+  player.player.slottedTalismans = exportCombatTalismans(record.slottedTalismans ?? [], record.id, client);
+
+  // Slot 1 is the special ability. Neither gaps nor a different order in the
+  // server response may move an ability or inherit a current-profile trigger.
+  const triggers = {};
+  const setTrigger = (map, hrid) => {
+    if (map) {
+      triggers[hrid] = Array.isArray(map[hrid]) ? map[hrid] : [];
+    }
+  };
+  player.abilities = Array.from({ length: 5 }, () => ({ abilityHrid: "", level: "1" }));
+  for (const ability of record.equippedAbilities ?? []) {
+    if (!ability?.abilityHrid) continue;
+    const index = Number(ability.slotNumber) - 1;
+    if (!Number.isInteger(index) || index < 0 || index >= 5) {
+      missing.add(ability.abilityHrid);
+      continue;
+    }
+    player.abilities[index] = { abilityHrid: ability.abilityHrid, level: ability.level };
+    setTrigger(record.abilityCombatTriggersMap, ability.abilityHrid);
   }
 
-  // Achievements
-  playerObj.achievements = {};
-  for (const achievement of Object.values(
-    profile.profile.characterAchievements,
-  )) {
-    playerObj.achievements[achievement.achievementHrid] =
-      achievement.isCompleted;
+  // Both kinds use /item_locations/inventory. The official client separates
+  // them by item category and keeps the order within each category.
+  const food = [], drinks = [];
+  for (const item of record.combatConsumables ?? []) {
+    if (!item?.itemHrid) continue;
+    const category = client.itemDetailMap?.[item.itemHrid]?.categoryHrid;
+    const group = category === "/item_categories/food" ? food :
+      category === "/item_categories/drink" ? drinks : null;
+    if (!group || group.length >= 3 || item.count === 0) {
+      missing.add(item.itemHrid);
+      if (group && group.length < 3) group.push({ itemHrid: "" });
+      continue;
+    }
+    group.push({ itemHrid: item.itemHrid });
+    setTrigger(record.consumableCombatTriggersMap, item.itemHrid);
   }
+  player.food = { [COMBAT_ACTION]: food };
+  player.drinks = { [COMBAT_ACTION]: drinks };
+  player.triggerMap = triggers;
+  return [...missing];
+}
 
-  // Only the matching profile_shared record can supply this teammate's bonuses.
-  applyCombatProfile(playerObj, profile.profile, clientObj, profile.characterID);
+function importPartyMembers(character, client, profiles, battle, exports, names, selected, sources) {
+  const party = character.partyInfo;
+  const records = readJson("party_loadouts", []);
+  for (const [index, slot] of Object.values(party.partySlotMap).slice(0, 5).entries()) {
+    if (!slot?.characterID) continue;
+    const id = String(slot.characterID);
+    const self = id === String(character.character.id);
+    const profile = profiles.find(p => String(p?.characterID) === id);
+    const name = self ? character.character.name :
+      party.sharableCharacterMap?.[id]?.name || profile?.characterName || id;
+    const source = { name, self, profileTime: self ? GM_getValue(PREFIX + "init_character_data_saved_at", 0)
+      : profile?.timestamp, missing: [] };
+    sources.push(source);
+    if (!self && !profile) {
+      source.needsProfile = true;
+      names[index] = runtime.config.isZH ? "請查看個人資料" : "Open profile in game";
+      continue;
+    }
+    const record = records.find(r => r.id === id && r.key === partySlotKey(character, id)
+      && (!r.name || r.name === name));
+    const previous = battle?.players?.find(p => String(p?.character?.id) === id);
+    const player = self
+      ? constructSelfPlayerExportObjFromInitCharacterData(character, client, !!record)
+      : constructPlayerExportObjFromStoredProfile(profile, client, previous, !!record);
+    if (record) {
+      source.loadoutTime = record.timestamp;
+      source.missing = applyPartyCombat(player, record, client);
+    }
+    exports[index + 1] = JSON.stringify(player);
+    selected[index] = true;
+    names[index] = name;
+  }
+}
 
-  return playerObj;
+function missingLabel(key, zh) {
+  const part = key.split("/").pop();
+  const slots = { main_hand: "主手", off_hand: "副手", two_hand: "雙手", head: "頭部", body: "上衣",
+    legs: "腿部", feet: "鞋子", hands: "手套", back: "背部", belt: "腰帶", pouch: "補給袋",
+    charm: "護符", trinket: "徽章", neck: "項鍊", earrings: "耳環", ring: "戒指" };
+  return (zh && slots[part]) || part.replaceAll("_", " ");
+}
+
+function renderPartySources(button, sources) {
+  if (!button.parentNode) return;
+  document.querySelector("#mwiShrinePartySources")?.remove();
+  if (!sources.length) return;
+  const zh = runtime.config.isZH;
+  const panel = document.createElement("details");
+  panel.id = "mwiShrinePartySources";
+  panel.className = "border rounded py-1 px-2 my-1 small";
+  const heading = document.createElement("summary");
+  const total = sources.filter(s => s.loadoutTime).length;
+  const warn = sources.some(s => s.needsProfile || s.missing.length || (!s.self && !s.loadoutTime));
+  panel.open = warn;
+  if (warn) panel.classList.add("border-warning");
+  heading.className = "fw-bold";
+  heading.textContent = (zh ? "隊伍戰鬥配裝 " : "Party combat loadouts ") + total + "/" + sources.length
+    + (warn ? (zh ? " · 請確認匯入來源" : " · Check import sources") : (zh ? " · 查看來源" : " · Show sources"));
+  panel.append(heading);
+  for (const s of sources) {
+    const row = document.createElement("div");
+    row.className = "border-top py-1 mt-1";
+    const labels = [s.name];
+    if (s.needsProfile) {
+      labels.push(zh ? "未匯入，請先查看個人資料" : "Skipped, open profile first");
+    } else {
+      const source = s.loadoutTime ? (zh ? "隊伍配裝" : "Party loadout")
+        : s.self ? (zh ? "本人現穿" : "Current gear") : (zh ? "名片現穿，可能是生活裝" : "Profile gear, possibly skilling");
+      labels.push(source + " " + formatLiveImportSavedAt(s.loadoutTime || s.profileTime));
+      if (s.loadoutTime && !s.self) labels.push((zh ? "個人資料 " : "Profile ") + formatLiveImportSavedAt(s.profileTime));
+      if (s.missing.length) labels.push((zh ? "缺件或無法使用，已略過 " : "Missing or unavailable, skipped ")
+        + s.missing.map(k => missingLabel(k, zh)).join(", "));
+    }
+    row.textContent = labels.join(" · ");
+    panel.append(row);
+  }
+  const hint = document.createElement("div");
+  hint.className = "border-top pt-1";
+  hint.textContent = zh
+    ? "變更配裝後，請在「我的隊伍」點角色 →「查看配裝」，再重新匯入。隊友另需開啟「個人資料」。"
+    : "After a change, open View Loadout in My Party and import again. Teammates also need a profile.";
+  panel.append(hint);
+  button.after(panel);
 }
 
   function saveJson(key, value) {
@@ -1100,13 +1318,14 @@ function constructPlayerExportObjFromStoredProfile(
     saveJson("profile_export_list", profiles.slice(0, 20));
   }
 
-  function handleGamePayload(payload) {
+  function handleGamePayload(payload, socket) {
     if (!payload?.type) return;
     switch (payload.type) {
       case "init_client_data":
         saveJson("init_client_data", payload);
         break;
       case "init_character_data":
+        resetPartyLoadouts();
         saveJson("init_character_data", payload);
         GM_setValue(PREFIX + "init_character_data_saved_at", Date.now());
         GM_setValue(PREFIX + "init_character_data_character_id", String(payload.character?.id || ""));
@@ -1119,6 +1338,9 @@ function constructPlayerExportObjFromStoredProfile(
         break;
       case "profile_shared":
         saveProfile(payload);
+        break;
+      case "loadout_shared":
+        savePartyLoadout(socket, payload);
         break;
       case "character_info_updated":
         if (payload.characterInfo) {
@@ -1166,7 +1388,10 @@ function constructPlayerExportObjFromStoredProfile(
           if (Array.isArray(payload.characterActions)) {
             character.characterActions = payload.characterActions;
           }
-          if ("partyInfo" in payload) character.partyInfo = payload.partyInfo;
+          if ("partyInfo" in payload) {
+            character.partyInfo = payload.partyInfo;
+            prunePartyLoadouts(character);
+          }
         });
         break;
       case "house_rooms_updated":
@@ -1203,10 +1428,10 @@ function constructPlayerExportObjFromStoredProfile(
     }
   }
 
-  function handleSocketValue(value) {
+  function handleSocketValue(value, socket) {
     if (typeof value !== "string") return;
     try {
-      handleGamePayload(JSON.parse(value));
+      handleGamePayload(JSON.parse(value), socket);
     } catch {
       // 非 JSON 遊戲訊息不屬於橋接資料。
     }
@@ -1228,16 +1453,21 @@ function constructPlayerExportObjFromStoredProfile(
         if (!seen.has(this)) {
           seen.add(this);
           const socket = this.currentTarget;
-          const url = socket && typeof socket.url === "string" ? socket.url : "";
-          if (GAME_SOCKET_HOSTS.some((host) => url.includes(host))) handleSocketValue(value);
+          if (isGameSocket(socket)) handleSocketValue(value, socket);
         }
         return value;
       },
     });
+    try {
+      observePartyRequests();
+    } catch (error) {
+      console.warn("[MWI 神龕橋接器] 無法辨識配裝來源，保留個人資料匯入。", error);
+    }
     pageWindow.__mwiShrineBridgeSocketHookV1 = true;
   }
 
   function clearBridgeCache() {
+    resetPartyLoadouts();
     for (const key of [
       "init_client_data",
       "init_character_data",
@@ -1274,6 +1504,9 @@ function constructPlayerExportObjFromStoredProfile(
     const link = document.createElement("div");
     link.className = nativeLink?.className || "NavigationBar_minorNavigationLink__31K7Y";
     link.setAttribute("data-mwi-shrine-bridge-entry", "true");
+    link.title = runtime.config.isZH
+      ? "組隊時先在「我的隊伍」點隊友，分別查看「個人資料」和「查看配裝」，再到模擬器匯入。"
+      : "Open each teammate's profile and View Loadout in My Party before importing.";
     link.setAttribute("role", "button");
     link.setAttribute("tabindex", "0");
     link.style.color = runtime.config.SCRIPT_COLOR_MAIN;

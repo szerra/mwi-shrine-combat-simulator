@@ -11,7 +11,7 @@ if (!upstreamPath) {
   );
 }
 
-const upstream = fs.readFileSync(path.resolve(upstreamPath), "utf8");
+const upstream = fs.readFileSync(path.resolve(upstreamPath), "utf8").replaceAll("\r\n", "\n");
 const startMarker = "const LIVE_IMPORT_GUILD_KEYS";
 const endMarker = "async function observeResultsForAmvoidguy";
 const start = upstream.indexOf(startMarker);
@@ -24,7 +24,7 @@ let importer = upstream.slice(start, end).trim();
 const shrinePatch = fs.readFileSync(
   path.join(here, "shrine-profile-importer-patch.js.txt"),
   "utf8",
-).trim();
+).replaceAll("\r\n", "\n").trim();
 const shrineStart = importer.indexOf("function findGuildBuffLevel(source, key) {");
 const shrineEnd = importer.indexOf("\n\nfunction getStoredBattleForRoster", shrineStart);
 if (shrineStart < 0 || shrineEnd <= shrineStart) {
@@ -83,11 +83,55 @@ importer = importer
   .replaceAll("已点击战斗模拟器导入按钮。", "已點擊戰鬥模擬器匯入按鈕。")
   .replaceAll("正在刷新战斗模拟器价格。", "正在重新整理戰鬥模擬器價格。");
 
+// Replace the upstream party loop, retaining its individual profile and solo
+// converters for fallback. Fail the build if the upstream layout changes.
+const partyStart = importer.indexOf("    isParty = true;");
+const partyEnd = importer.indexOf("    // Zone\n    zone = characterObj.partyInfo", partyStart);
+if (partyStart < 0 || partyEnd < 0) throw new Error("找不到隊伍匯入區段");
+importer = importer.slice(0, partyStart) + `    isParty = true;
+    importPartyMembers(characterObj, clientObj, storedProfileList, battleObj,
+      exportObj, playerIDs, importedPlayerPositions, partySources);
+
+` + importer.slice(partyEnd);
+function patchImporter(before, after) {
+  if (!importer.includes(before)) throw new Error("找不到橋接程式區段 " + before);
+  importer = importer.replace(before, after);
+}
+patchImporter("  let isParty = false;", "  let isParty = false;\n  const partySources = [];");
+patchImporter("Object.values(profile.profile.characterHouseRoomMap)",
+  "Object.values(profile.profile.characterHouseRoomMap ?? {})");
+patchImporter("    profile.profile.characterAchievements,",
+  "    profile.profile.characterAchievements ?? [],");
+patchImporter("    isParty,\n  ];", "    isParty,\n    partySources,\n  ];");
+patchImporter("    isParty,\n  ] = constructGroupExportObj();\n  console.log(exportObj);\n  console.log(playerIDs);",
+  "    isParty,\n    partySources,\n  ] = constructGroupExportObj();");
+patchImporter("  if (!isParty) {", "  renderPartySources(button, partySources);\n  if (!isParty) {");
+patchImporter("重新開啟隊友名片才更新該隊友。", "在我的隊伍分別查看個人資料和配裝後再匯入。");
+patchImporter("reopen a teammate profile to update that teammate.", "open each teammate's profile and party loadout before importing.");
+// Keep the original converters for personal progression. Skip worn items,
+// old skill slots and weapon-based food guesses when a party view is available.
+for (const [fn, label, args] of [
+  ["constructSelfPlayerExportObjFromInitCharacterData", "useWornCombat", "characterObj, clientObj"],
+  ["constructPlayerExportObjFromStoredProfile", "useProfileCombat", "profile, clientObj, battlePlayer"],
+]) {
+  const start = importer.indexOf("function " + fn + "(");
+  const params = importer.indexOf("\n) {", start);
+  const items = importer.indexOf("  // Items", params);
+  const rooms = importer.indexOf("  // HouseRooms", items);
+  if (start < 0 || params < 0 || items < 0 || rooms < 0) throw new Error("找不到裝備匯入區段 " + fn);
+  const combat = importer.slice(items, rooms).trimEnd();
+  importer = importer.slice(0, params) + "\n  fromParty = false," + importer.slice(params, items)
+    + "  if (!fromParty) " + label + "(playerObj, " + args + ");\n\n" + importer.slice(rooms)
+    + "\n\nfunction " + label + "(playerObj, " + args + ") {\n" + combat + "\n}";
+}
+const partySupport = fs.readFileSync(path.join(here, "shrine-party-loadout.js.txt"), "utf8")
+  .replaceAll("\r\n", "\n").trim();
+
 const metadata = `// ==UserScript==
 // @name         MWI 神龕模擬器橋接器
 // @namespace    https://github.com/szerra/mwi-shrine-combat-simulator
-// @version      1.0.5
-// @description  在遊戲內開啟神龕模擬器，匯入角色與隊友的裝備、技能、符石、迷宮升級和個人戰鬥神龕。
+// @version      1.0.6
+// @description  神龕模擬器優先匯入隊伍戰鬥配裝、符石、技能與補給，保留個人等級、房屋和神龕。
 // @author       Szerra adaptation; importer based on MWITools by bot7420, shykai, Stella
 // @license      CC-BY-NC-SA-4.0
 // @icon         https://www.milkywayidle.com/favicon.svg
@@ -117,7 +161,7 @@ const runtimeSupport = `
 (function () {
   "use strict";
 
-  const VERSION = "1.0.5";
+  const VERSION = "1.0.6";
   const PREFIX = "mwiShrineBridge_";
   const SIMULATOR_URL = "https://szerra.github.io/mwi-shrine-combat-simulator/";
   const GAME_SOCKET_HOSTS = [
@@ -135,6 +179,8 @@ const runtimeSupport = `
   };
 
 ${importer}
+
+${partySupport}
 
   function saveJson(key, value) {
     GM_setValue(PREFIX + key, JSON.stringify(value));
@@ -258,13 +304,14 @@ ${importer}
     saveJson("profile_export_list", profiles.slice(0, 20));
   }
 
-  function handleGamePayload(payload) {
+  function handleGamePayload(payload, socket) {
     if (!payload?.type) return;
     switch (payload.type) {
       case "init_client_data":
         saveJson("init_client_data", payload);
         break;
       case "init_character_data":
+        resetPartyLoadouts();
         saveJson("init_character_data", payload);
         GM_setValue(PREFIX + "init_character_data_saved_at", Date.now());
         GM_setValue(PREFIX + "init_character_data_character_id", String(payload.character?.id || ""));
@@ -277,6 +324,9 @@ ${importer}
         break;
       case "profile_shared":
         saveProfile(payload);
+        break;
+      case "loadout_shared":
+        savePartyLoadout(socket, payload);
         break;
       case "character_info_updated":
         if (payload.characterInfo) {
@@ -324,7 +374,10 @@ ${importer}
           if (Array.isArray(payload.characterActions)) {
             character.characterActions = payload.characterActions;
           }
-          if ("partyInfo" in payload) character.partyInfo = payload.partyInfo;
+          if ("partyInfo" in payload) {
+            character.partyInfo = payload.partyInfo;
+            prunePartyLoadouts(character);
+          }
         });
         break;
       case "house_rooms_updated":
@@ -361,10 +414,10 @@ ${importer}
     }
   }
 
-  function handleSocketValue(value) {
+  function handleSocketValue(value, socket) {
     if (typeof value !== "string") return;
     try {
-      handleGamePayload(JSON.parse(value));
+      handleGamePayload(JSON.parse(value), socket);
     } catch {
       // 非 JSON 遊戲訊息不屬於橋接資料。
     }
@@ -386,16 +439,21 @@ ${importer}
         if (!seen.has(this)) {
           seen.add(this);
           const socket = this.currentTarget;
-          const url = socket && typeof socket.url === "string" ? socket.url : "";
-          if (GAME_SOCKET_HOSTS.some((host) => url.includes(host))) handleSocketValue(value);
+          if (isGameSocket(socket)) handleSocketValue(value, socket);
         }
         return value;
       },
     });
+    try {
+      observePartyRequests();
+    } catch (error) {
+      console.warn("[MWI 神龕橋接器] 無法辨識配裝來源，保留個人資料匯入。", error);
+    }
     pageWindow.__mwiShrineBridgeSocketHookV1 = true;
   }
 
   function clearBridgeCache() {
+    resetPartyLoadouts();
     for (const key of [
       "init_client_data",
       "init_character_data",
@@ -432,6 +490,9 @@ ${importer}
     const link = document.createElement("div");
     link.className = nativeLink?.className || "NavigationBar_minorNavigationLink__31K7Y";
     link.setAttribute("data-mwi-shrine-bridge-entry", "true");
+    link.title = runtime.config.isZH
+      ? "組隊時先在「我的隊伍」點隊友，分別查看「個人資料」和「查看配裝」，再到模擬器匯入。"
+      : "Open each teammate's profile and View Loadout in My Party before importing.";
     link.setAttribute("role", "button");
     link.setAttribute("tabindex", "0");
     link.style.color = runtime.config.SCRIPT_COLOR_MAIN;

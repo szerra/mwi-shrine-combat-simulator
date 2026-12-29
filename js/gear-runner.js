@@ -1,5 +1,6 @@
 import { summarizeArea } from "./simulation-history.js?v=20261228-4";
 import { replaceCrates } from "./crate-candidates.js?v=20261228-2";
+import { requiredWins, meetsGoal } from "./gear-analysis.js?v=20261229-2";
 
 export const DEFAULT_GEAR_ROUNDS = 10;
 
@@ -16,7 +17,8 @@ function meanStats(samples) {
 
 export async function runGear({
     request, playerId, candidates, swap, combatDetails, economy,
-    rounds = DEFAULT_GEAR_ROUNDS, seedOffset = 0, signal, onProgress = () => {}, onResult = () => {},
+    rounds = DEFAULT_GEAR_ROUNDS, seedOffset = 0, signal, quickGoal, resume,
+    onProgress = () => {}, onResult = () => {}, onSkip = () => {},
 }) {
     const index = request.players.findIndex(player => player.hrid === playerId);
     if (index < 0) throw new Error("Missing comparison player");
@@ -30,8 +32,20 @@ export async function runGear({
     snapshot.seedOffset = seedOffset;
     snapshot.extra = { ...snapshot.extra, enableHpMpVisualization: false };
     const plans = [...candidates];
-    const total = (plans.length + 1) * rounds;
+    const partial = resume ? new Map(resume.map(row => [row.candidate, row])) : null;
+    let total = (plans.length + 1) * rounds;
+    if (partial) {
+        total = 0;
+        for (const candidate of plans) {
+            const row = partial.get(candidate);
+            if (!row || row.completed !== row.samples?.length || !(row.completed > 0 && row.completed < rounds)
+                || row.completed + row.skipped !== rounds) throw new Error("Invalid partial comparison");
+            total += row.skipped;
+        }
+    }
     const size = Math.min(total, 4, Math.max(1, (globalThis.navigator?.hardwareConcurrency || 2) - 1));
+    const needed = !partial && quickGoal ? requiredWins(rounds) : undefined;
+    let baseline = null;
     let done = 0;
 
     // Queue lazily to avoid cloning a party for every item in the catalog.
@@ -49,8 +63,11 @@ export async function runGear({
                 const { maxHitpoints, maxManapoints } = combatDetails(player);
                 return { id: player.hrid, hp: maxHitpoints, mp: maxManapoints };
             });
-            const group = { candidate, samples: [], usage: {}, count: 0 };
-            for (let gearRound = 0; gearRound < rounds; gearRound++) {
+            // Usage contributions already use the full round count as denominator.
+            const prior = partial?.get(candidate);
+            const samples = prior ? structuredClone(prior.samples) : [];
+            const group = { candidate, samples, usage: { ...prior?.usage }, count: samples.length, missed: 0, skipped: 0 };
+            for (let gearRound = group.count; gearRound < rounds && !group.skipped; gearRound++) {
                 yield { group, members, request: { ...snapshot, players, labyrinth, gearRound } };
             }
         }
@@ -69,10 +86,15 @@ export async function runGear({
             else resolve();
         }
 
-        // Benchmark the original party first. It must be available for every
-        // live row, including a partially completed list if the user stops.
-        let queue = jobs([null]);
-        function dispatch(worker) {
+        // Full runs share individual jobs. During screening, workers share
+        // only the candidate iterator, so each candidate has one round in
+        // flight and its next round can be skipped without speculative work.
+        function start(options) {
+            const candidates = options.values();
+            const shared = baseline ? null : jobs(candidates);
+            for (const worker of pool) dispatch(worker, shared ?? jobs(candidates));
+        }
+        function dispatch(worker, queue) {
             if (closed) return;
             const job = queue.next().value;
             if (!job) return;
@@ -91,19 +113,33 @@ export async function runGear({
                     for (const [id, amount] of Object.entries(data.simResult.consumablesUsed?.[playerId] ?? {})) {
                         group.usage[id] = (group.usage[id] || 0) + amount / hours / rounds;
                     }
-                    group.samples[job.request.gearRound] = { ...shared, ...byPlayer[playerId],
+                    const { gearRound } = job.request;
+                    group.samples[gearRound] = { ...shared, ...byPlayer[playerId],
                         restored:rate("hitpointsGained") };
                     if (++group.count === rounds) {
                         const { candidate, samples } = group;
+                        if (!candidate && needed) {
+                            const values = samples.map(s => s[quickGoal]);
+                            if (values.every(Number.isFinite)) baseline = values;
+                        }
                         onResult({ candidate, samples, stats: meanStats(samples), usage:group.usage });
+                    } else if (baseline && group.missed !== null) {
+                        const met = meetsGoal(quickGoal, baseline[gearRound], group.samples[gearRound][quickGoal]);
+                        // Missing measurements disable screening for this candidate.
+                        if (met == null) group.missed = null;
+                        else if (!met && ++group.missed > rounds - needed) {
+                            group.skipped = rounds - group.count;
+                            done += group.skipped;
+                            onSkip({ candidate: group.candidate, completed: group.count, missed: group.missed,
+                                skipped: group.skipped, samples: group.samples, usage: group.usage });
+                        }
                     }
                     if (closed) return;
                     onProgress({ done: ++done, total });
+                    if (closed) return;
                     if (done === total) finish();
-                    else if (done === rounds) {
-                        queue = jobs(plans);
-                        pool.forEach(dispatch);
-                    } else dispatch(worker);
+                    else if (!partial && done === rounds) start(plans);
+                    else dispatch(worker, queue);
                 } catch (error) {
                     finish(error);
                 }
@@ -114,13 +150,14 @@ export async function runGear({
         signal?.addEventListener("abort", cancel, { once: true });
         try {
             onProgress({ done, total });
+            if (!total) return finish();
             for (let i = 0; i < size && !closed; i++) {
                 const worker = new Worker(new URL("../gear-worker.js?v=20261228-4", import.meta.url));
                 pool.push(worker);
                 worker.onerror = event => finish(new Error(event.message || "Gear worker failed"));
                 worker.onmessageerror = () => finish(new Error("Invalid gear simulation response"));
             }
-            pool.forEach(dispatch);
+            start(partial ? plans : [null]);
         } catch (error) {
             finish(error);
         }

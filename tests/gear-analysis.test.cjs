@@ -145,6 +145,18 @@ test("single runs and small or inconsistent gains remain visible but never auto-
     }
 });
 
+test("screening follows the paired threshold for gains, reductions and unavailable values", async () => {
+    const { requiredWins, meetsGoal } = await import("../js/gear-analysis.js");
+    assert.deepEqual([1,3,5,10,20].map(requiredWins), [undefined,undefined,5,9,15]);
+    for (const [key, before, after, met] of [
+        ["dps",100,101,true], ["dps",100,100.999,false], ["dps",0,0.0099,false],
+        ["success",30,30.99,false], ["success",30,31,true],
+        ["deaths",1,0,true], ["cost",200,199,false], ["cost",200,198,true],
+        ["profit",-100,-99,true], ["profit",-100,-101,false],
+        ["profit",null,22,null], ["cost",2,null,null], ["deaths",0,NaN,null],
+    ]) assert.equal(meetsGoal(key, before, after), met);
+});
+
 test("recommendations check paired thresholds, lower-is-better goals, losses and percentage points", () => {
     for (const [n, required] of [[5,5], [10,9], [20,15]]) {
         const option = wins => assessment("dps", 100, [...Array(wins).fill(104), ...Array(n-wins).fill(100)]);

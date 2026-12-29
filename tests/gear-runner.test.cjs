@@ -112,6 +112,116 @@ if (!isMainThread) {
         assert.deepEqual(rows[1].samples, rows[0].samples);
     });
 
+    test("screening runs the whole baseline, then stops exactly at the first impossible round", async t => {
+        const post = t.mock.method(Worker.prototype, "postMessage");
+        const candidate = { key: "same" };
+        for (const [rounds, completed] of [[1,1], [3,3], [5,1], [10,2], [20,6]]) {
+            post.mock.resetCalls();
+            const progress = [], rows = [], skips = [];
+            await runGear({
+                ...options(), rounds, candidates: [candidate], quickGoal: "dps",
+                onProgress: p => progress.push(p), onResult: r => rows.push(r), onSkip: s => skips.push(s),
+            });
+            const sent = post.mock.calls.map(call => call.arguments[0].gearRound);
+            assert.deepEqual(sent, [...Array(rounds).keys(), ...Array(completed).keys()]);
+            assert.equal(rows[0].candidate, null);
+            assert.equal(rows[0].samples.length, rounds);
+            assert.equal(rows.length, completed === rounds ? 2 : 1);
+            assert.deepEqual(skips, completed === rounds ? [] :
+                [{ candidate, completed, missed: completed, skipped: rounds - completed,
+                    samples: rows[0].samples.slice(0, completed), usage: {} }]);
+            assert.deepEqual(progress.at(-1), { done: 2 * rounds, total: 2 * rounds });
+            assert.equal(progress.length, sent.length + 1);
+            assert.ok(progress.every(({ done }, i) => !i || done > progress[i-1].done));
+        }
+    });
+
+    test("resuming multiple candidates skips the benchmark and reuses only the completed paired rounds", async t => {
+        const candidates = [{ key: "same" }, { key: "weapon" }];
+        const settings = { ...options(), rounds: 10, seedOffset: 30, candidates };
+        settings.request.players[1].drinks = [{ hrid: "/items/attack_coffee", triggers: [] }];
+        const full = new Map(), resume = [], progress = [], rows = [];
+        await runGear({ ...settings, onResult: row => full.set(row.candidate, row) });
+        await runGear({ ...settings, quickGoal: "hp", onSkip: s => resume.push(s) });
+        assert.equal(resume.length, 2);
+        assert.ok(resume.every(row => row.usage["/items/attack_coffee"] > 0));
+        const saved = structuredClone(resume);
+        const post = t.mock.method(Worker.prototype, "postMessage");
+        await runGear({
+            ...settings, resume, quickGoal: "hp", onSkip: () => assert.fail("screened again"),
+            onProgress: p => progress.push(p), onResult: row => rows.push(row),
+        });
+        const remaining = [2,3,4,5,6,7,8,9];
+        assert.deepEqual(post.mock.calls.map(c => c.arguments[0].gearRound), [...remaining, ...remaining]);
+        assert.deepEqual(progress, Array.from({ length: 17 }, (_, done) => ({ done, total: 16 })));
+        assert.deepEqual(resume, saved);
+        assert.equal(rows.length, 2);
+        for (const row of rows) {
+            const prior = resume.find(r => r.candidate === row.candidate);
+            assert.notEqual(row.usage, prior.usage);
+            assert.notEqual(row.samples, prior.samples);
+            const { usage, ...actual } = row;
+            const { usage: expectedUsage, ...expected } = full.get(row.candidate);
+            assert.deepEqual(actual, expected);
+            // Usage is added in worker completion order, so the last bit can differ.
+            assert.deepEqual(Object.keys(usage), Object.keys(expectedUsage));
+            assert.ok(Math.abs(usage["/items/attack_coffee"] - expectedUsage["/items/attack_coffee"]) < 1e-12);
+        }
+        await assert.rejects(runGear({ ...settings, resume, rounds: 5 }), /partial comparison/);
+        await runGear({ ...settings, resume: [], candidates: [], onResult: () => assert.fail("unexpected row") });
+    });
+
+    test("multiple workers screen each candidate once and preserve paired results for survivors", async () => {
+        const candidates = Array.from({ length: 11 }, (_, i) => ({ key: i, bonus: i % 3 ? 1 : 20 }));
+        const settings = {
+            ...options(), rounds: 10, seedOffset: 20, candidates,
+            swap: (p, c) => ({ ...p, bonus: c.bonus }),
+            combatDetails: p => ({ maxHitpoints: 1500 + (p.bonus ?? 0), maxManapoints: 1800 }),
+        };
+        const full = new Map(), kept = new Map(), skipped = [];
+        await runGear({ ...settings, onResult: row => full.set(row.candidate, row) });
+        await runGear({
+            ...settings, quickGoal: "hp", onResult: row => kept.set(row.candidate, row),
+            onSkip: s => skipped.push(s),
+        });
+        assert.deepEqual(kept.get(null), full.get(null));
+        assert.equal(kept.size + skipped.length, candidates.length + 1);
+        for (const candidate of candidates) {
+            if (candidate.bonus === 20) assert.deepEqual(kept.get(candidate), full.get(candidate));
+            else assert.ok(skipped.some(s => s.candidate === candidate && s.completed === 2));
+        }
+    });
+
+    test("an unknown baseline or candidate cost disables screening without treating it as a loss", async () => {
+        for (const missing of [1, 11]) {
+            let count = 0;
+            const rows = [];
+            await runGear({
+                ...options(), rounds: 10, quickGoal: "cost", candidates: [{ key: "same" }],
+                economy: (result, id) => ({
+                    expenses: id === "player5" && ++count === missing ? null : 100 * result.simulatedTime / 3.6e12,
+                }),
+                onResult: row => rows.push(row), onSkip: () => assert.fail("missing cost"),
+            });
+            assert.equal(count, 20);
+            assert.equal(rows[missing === 1 ? 0 : 1].stats.cost, null);
+        }
+    });
+
+    test("aborting from a screening callback stops the pool before it schedules another candidate", async () => {
+        const controller = new AbortController();
+        const rows = [], skips = [];
+        await assert.rejects(runGear({
+            ...options(), rounds: 10, quickGoal: "hp", signal: controller.signal,
+            candidates: Array.from({ length: 8 }, (_, i) => ({ key: i })),
+            onResult: row => rows.push(row),
+            onSkip(s) { skips.push(s); controller.abort(); },
+        }), { name: "AbortError" });
+        assert.equal(rows.length, 1);
+        assert.equal(rows[0].candidate, null);
+        assert.equal(skips.length, 1);
+    });
+
     test("dungeon results keep missing costs and incomplete clear times unknown", async () => {
         const settings = options();
         settings.request.zone = { zoneHrid: "/actions/combat/pirate_cove", difficultyTier: 0 };

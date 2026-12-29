@@ -82,6 +82,15 @@
 .ga-field > span { font-size: .79rem; font-weight: 600; color: var(--muted); }
 .ga-check { display:flex; gap: .48rem; align-items: center; cursor: pointer; }
 .ga-time { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.ga-screening { grid-column: 1/-1; }
+.ga-screening small { margin-top: .25rem; }
+.ga-screen-report { margin-top: .8rem; border: 1px solid var(--line); border-radius: .45rem; background: var(--soft); padding: .55rem .8rem; }
+.ga-screen-report > .ga-controls { align-items: flex-start; }
+.ga-screen-report > small { color: var(--warn); }
+.ga-screen-details { flex: 1 1 25rem; min-width: 0; }
+.ga-screen-details summary { color: var(--link); font-weight: 600; cursor: pointer; padding: .4rem 0; }
+.ga-screen-list { max-height: 35vh; overflow: auto; margin-top: .4rem; }
+.ga-screen-list > div { border-top: 1px solid var(--line); padding: .45rem .4rem .45rem 0; overflow-wrap: anywhere; }
 .ga-catalog, .ga-report { padding: 1.1rem 1.2rem; min-width: 0; }
 .ga-catalog h6 { font-weight: 700; margin-bottom: .2rem; }
 .ga-sub { display: block; font-size: .8rem; line-height: 1.5; color: var(--muted); }

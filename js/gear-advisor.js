@@ -1,11 +1,11 @@
 import traditional from "./gear-zh.js?v=20261228-1";
-import { changePlayer, describeSetup } from "./trial-setup.js?v=20261228-4";
+import { changePlayer, describeSetup } from "./trial-setup.js?v=20261229-2";
 import { skillTrials } from "./rotation-candidates.js?v=20261228-1";
 import { supplyTrials } from "./supply-candidates.js?v=20261228-2";
 import { crateTrials } from "./crate-candidates.js?v=20261228-2";
 import { GEAR_SLOTS, listGear, withOffhand } from "./gear-candidates.js?v=20261228-2";
-import { DEFAULT_GEAR_ROUNDS, runGear } from "./gear-runner.js?v=20261229-1";
-import { skills, metricsFor, lowerBetter, combine, shortlist, diff, rankRows, payback, toCSV } from "./gear-analysis.js?v=20261228-4";
+import { DEFAULT_GEAR_ROUNDS, runGear } from "./gear-runner.js?v=20261229-2";
+import { skills, metricsFor, lowerBetter, combine, shortlist, diff, rankRows, payback, toCSV, requiredWins } from "./gear-analysis.js?v=20261229-2";
 
 const el = id => document.getElementById(id);
 const HOUR = 3.6e12;
@@ -76,10 +76,12 @@ function toggle(set, key, on) { if (on) set.add(key); else set.delete(key); }
 const tone = n => n > 0 ? "ga-plus" : n < 0 ? "ga-minus" : "";
 const primary = "ga-button ga-primary";
 const empty = () => ({ selected: new Set(), goal: "dps", search: "", budget: "", drawer: null });
+const hasResults = report => !!(report?.rows.length || report?.skipped.length);
+const remaining = entries => entries.reduce((n, entry) => n + entry.skipped, 0);
 
 export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capture, apply, abilities, makeConsumable }) {
     const modal = el("gearAdvisor"), content = el("gearContent"), footer = el("gearFooter");
-    const t = key => i18n.t("common:gear." + key);
+    const t = (key, values) => i18n.t("common:gear." + key, values);
     const h = key => i18n.t("common:history." + key);
     const data = { items, abilities, makeConsumable, combatDetails };
     const categories = {gear:true, skill:false, food:false, coffee:false};
@@ -116,7 +118,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
     const swap = (p,c) => changePlayer(p,c,items);
     const twoHand = () => !!target().equipment["/equipment_types/two_hand"];
     const options = { slot:"all", level:"same", style:"same", wearable:true, includeEnhance:true };
-    const filters = { hours: 6, rounds: DEFAULT_GEAR_ROUNDS, offhand:"", search:"", total:"" };
+    const filters = { hours: 6, rounds: DEFAULT_GEAR_ROUNDS, quick:true, offhand:"", search:"", total:"" };
     let request, batch, playerId, mode, context, signature, report, view, controller, undo, available = [];
     let chosen = new Set(), results = empty();
     const target = () => request.players.find(p => p.hrid === playerId);
@@ -162,7 +164,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
                 changeView("setup");
                 content.replaceChildren(div("ga-empty", t("batch")));
                 footer.replaceChildren(button("", t("settings"), openSettings, primary));
-            } else if (report?.rows.length && view === "report") showReport();
+            } else if (hasResults(report) && view === "report") showReport();
             else setup();
         } catch (err) {
             console.error(err);
@@ -286,6 +288,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
                 setupList();
             },true))] : []),
             div("ga-time",configure("hours",[...new Set([1,3,6,12,24,48,100,250,500,1000,filters.hours])].sort((a,b)=>a-b)),configure("rounds",[1,3,5,10,20])),
+            div("ga-screening",toggleFilter("quickFilter",filters.quick,v=>{filters.quick=v;setupFooter();}),sub("")),
             categories.gear ? sub(t("sameRule")+" "+t("styleChange")) : null,
             categories.skill||categories.food||categories.coffee ? sub(t(request.labyrinth?"mazeHint":"setupHint")) : null);
         const pick = (id,key) => button("gear"+id,t(key),()=>{choose(id);setupList();},"ga-button",id==="quick"?t("pickHint"):"");
@@ -316,33 +319,51 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
         setupFooter();
     }
     function setupFooter() {
+        const needed = requiredWins(filters.rounds);
+        const quick = el("gearquickFilter");
+        quick.disabled = !needed;
+        quick.checked = !!needed && filters.quick;
+        content.querySelector(".ga-screening small").textContent = !needed ? t("quickPreview") :
+            quick.checked ? t("quickHint",{ rounds:filters.rounds, needed, misses:filters.rounds-needed+1 }) : t("fullHint");
         const run = button("gearRun", t("run"), () => launch(selected(),filters.hours,filters.rounds),primary);
         run.disabled = !chosen.size;
         const count = (chosen.size + 1) * filters.rounds;
         footer.replaceChildren(div("ga-grow",node("strong","",t("selected")+" "+chosen.size+" / "+available.length),
-            sub(t("base")+" + "+chosen.size+" · "+count+" "+t("trials")+" × "+filters.hours+" h")));
+            sub(t("base")+" + "+chosen.size+" · "+(quick.checked?t("atMost")+" ":"")+count+" "+t("trials")+" × "+filters.hours+" h")));
         if (undo) footer.append(undoButton());
-        if (report?.rows.length) footer.append(button("gearLast",t("view"),showReport));
+        if (hasResults(report)) footer.append(button("gearLast",t("view"),showReport));
         footer.append(run);
     }
 
-    // Keep the last complete comparison until the new baseline and at least
-    // one candidate have finished. A stopped partial sweep is labelled.
-    async function launch(candidates,hours,rounds,append=false,retest=false) {
+    // Keep the previous report until at least one option finishes or is screened out.
+    async function launch(candidates,hours,rounds,{ combineSet=false, retest=false, resume }={}) {
         if (controller || !candidates.length) return;
+        const append = combineSet || !!resume;
+        const quickGoal = !append && !retest && filters.quick && requiredWins(rounds) ? results.goal : null;
         const job = controller = new AbortController();
         changeView("running");
         const text = node("h5","",t("prices"));
         const bar = node("progress","");
         const status = div("ga-count");
         const preview = div("ga-live");
-        const total = (candidates.length + 1) * rounds;
+        const total = resume ? remaining(resume) : (candidates.length + 1) * rounds;
         bar.max = total;
         bar.value = 0;
         const started = performance.now();
         const id = append ? report.id : playerId;
         const seedOffset = append ? report.seedOffset : retest ? report.seedOffset + report.rounds : 0;
-        const next = { id, hours, rounds, seedOffset, rows:[], base:null, market:null, stopped:false, total:candidates.length, unused:0 };
+        const next = { id, hours, rounds, seedOffset, rows:[], base:resume ? report.base : null, market:null,
+            stopped:false, total:candidates.length, unused:0, quickGoal, skipped:[] };
+        const completed = new Set();
+        let saved = 0;
+        const showBaseline = () => {
+            text.textContent = t("working");
+            preview.replaceChildren(div("",t("base")+" · "+fmt(next.base.stats.dps)+" DPS · "+fmt(next.base.stats.xp,0)+" "+metric("xp")));
+        };
+        const showTrial = (candidate, detail) => {
+            preview.insertBefore(div("",pieces(candidate,"after"),detail),preview.children[1] ?? null);
+            if (preview.childElementCount>5) preview.lastChild.remove();
+        };
         const halt = () => job.abort();
         content.replaceChildren(div("ga-progress",text,bar,status,preview,sub(t("noise"))));
         footer.replaceChildren(div("ga-grow",name(id)+" · "+context+" · "+hours+" h × "+rounds),button("gearStop",t("stop"),halt,"ga-button ga-stop"));
@@ -354,32 +375,38 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
                 job.signal.throwIfAborted();
             }
             next.market = append ? report.market : economyPanel.snapshot();
-            text.textContent = t("baselineRun");
+            if (resume) showBaseline();
+            else text.textContent = t("baselineRun");
             await runGear({
                 request:{ ...request, simulationTimeLimit:hours * HOUR }, playerId:id, candidates,
-                swap,combatDetails,economy:next.market.evaluate,rounds,seedOffset,signal:job.signal,
+                swap,combatDetails,economy:next.market.evaluate,rounds,seedOffset,quickGoal,resume,signal:job.signal,
                 onProgress({done,total}) {
                     bar.value = done;
                     const seconds = (performance.now()-started)/1000;
-                    status.textContent = done+" / "+total+" · "+Math.floor(done*100/total)+"% · "+fmt(seconds,1)+" s";
+                    status.textContent = (saved ? t("quickProgress",{ ran:done-saved, saved }) : done+" / "+total)
+                        +" · "+Math.floor(done*100/total)+"% · "+fmt(seconds,1)+" s";
+                },
+                onSkip(entry) {
+                    next.skipped.push(entry);
+                    saved += entry.skipped;
+                    showTrial(entry.candidate,sub(t("early")+" · "+entry.completed+"/"+rounds));
                 },
                 onResult(r) {
                     if (!r.candidate) {
                         next.base = r;
-                        text.textContent = t("working");
-                        preview.replaceChildren(div("",t("base")+" · "+fmt(r.stats.dps)+" DPS · "+fmt(r.stats.xp,0)+" "+metric("xp")));
+                        showBaseline();
                         return;
                     }
                     if (r.candidate.requiresUse?.some(id => !(r.usage[id] > 0))) {
+                        if (resume) completed.add(r.candidate);
                         next.unused++;
                         return;
                     }
                     r.quote = next.market.quote(r.candidate);
                     next.rows.push(r);
+                    if (resume) completed.add(r.candidate);
                     const delta = diff(next.base.stats.dps,r.stats.dps);
-                    const line = div("",pieces(r.candidate,"after"),node("strong", tone(delta?.delta), signed(delta?.delta)+" DPS"));
-                    preview.insertBefore(line,preview.children[1] ?? null);
-                    if (preview.childElementCount>5) preview.lastChild.remove();
+                    showTrial(r.candidate,node("strong",tone(delta?.delta),signed(delta?.delta)+" DPS"));
                 },
             });
         } catch (err) {
@@ -391,7 +418,14 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
         } finally {
             controller = null;
         }
-        if (next.rows.length) {
+        if (resume) {
+            // An interrupted completion leaves every unfinished option available.
+            report.skipped = report.skipped.filter(s=>!completed.has(s.candidate));
+            report.rows.push(...next.rows);
+            report.unused += next.unused;
+            results.drawer = null;
+            results.search = "";
+        } else if (hasResults(next)) {
             if (append) {
                 report.rows.push(...next.rows);
                 report.total++;
@@ -403,11 +437,11 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
                 results = {...empty(),goal:results.goal};
             }
         }
-        if (report?.rows.length && (next.rows.length || append)) showReport();
+        if (hasResults(next) || append) showReport();
         else setup();
         if (failure) message(failure,true);
-        else if (next.stopped && !next.rows.length) message(t("stopped"));
-        else if (next.unused && !next.rows.length) message(t("unusedCoffee"));
+        else if (next.stopped) message(t("stopped"));
+        else if (next.unused && !hasResults(next)) message(t("unusedCoffee"));
     }
     function deltaText(key, before, after, abbreviated=false) {
         const value = diff(before,after);
@@ -434,6 +468,32 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
     function selectedRows() {
         return report.rows.filter(r=>results.selected.has(r.candidate.key));
     }
+    function screeningReport() {
+        const entries = report.skipped;
+        if (!entries.length) return null;
+        const resume = rows => {
+            if (!signature) return message(t("recheck"),true);
+            launch(rows.map(row=>row.candidate),report.hours,report.rounds,{resume:rows});
+        };
+        const list = div("ga-screen-list");
+        const details = node("details","ga-screen-details",
+            node("summary","",t("quickSummary",{ goal:metric(report.quickGoal), options:entries.length, saved:remaining(entries) })),
+            sub(t("quickNote")),list);
+        const populate = () => {
+            if (!details.open || list.childElementCount) return;
+            for (const entry of entries) {
+                list.append(div("ga-controls",div("ga-grow",description(entry.candidate),
+                    sub(t("quickRow",{ ran:entry.completed, rounds:report.rounds, misses:entry.missed }))),
+                    button("",t("resumeOne",{ remaining:entry.skipped }),()=>resume([entry]))));
+            }
+        };
+        details.ontoggle = populate;
+        details.open = !report.rows.length;
+        populate();
+        return div("ga-screen-report",div("ga-controls",details,
+            button("gearResumeAll",t("resumeAll",{remaining:remaining(entries)}),()=>resume(entries))),
+            sub(t("partialGoal")));
+    }
     function showReport() {
         changeView("report");
         if (report.stopped) message(t("stopped"));
@@ -456,7 +516,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
         });
         const toolbar = div("ga-controls",
             div("ga-grow",node("strong","",name(report.id)+" · "+report.hours+" h × "+report.rounds+" "+(report.rounds===1 && i18n.language.startsWith("en") ? "round" : t("round"))),
-                sub(t("tried")+" "+(report.rows.length+report.unused)+" / "+report.total)),
+                sub(t("tried")+" "+(report.rows.length+report.unused+report.skipped.length)+" / "+report.total)),
             label(t("goal"),goal), label(t("budget"),budget), search,
             button("gearExport",t("export"),exportReport));
         const scroll = div("ga-scroll ga-list");
@@ -465,12 +525,12 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
         const market = i18n.t("common:economy."+basis.state)
             + (basis.quoteTime ? " · "+new Date(basis.quoteTime).toLocaleString() : "")
             + (basis.custom ? " · "+i18n.t("common:economy.custom") : "");
-        const hasGear = report.rows.some(r=>r.candidate.changes.length);
+        const hasGear = report.rows.some(r=>r.candidate.changes.length) || report.skipped.some(r=>r.candidate.changes.length);
         const notes = div("ga-notes",sub(t("noise")),mode==="maze"?null:sub(t(hasGear?"priceHint":"supplyHint")),mode==="maze"&&!hasGear?null:sub(market));
         if (!hasGear) toolbar.querySelector("#gearBudget").parentElement.hidden=true;
         if (mode==="maze") notes.append(sub(t("mazeSupplyHint")));
         if (report.unused) notes.append(sub(t("unusedCoffee")+" × "+report.unused));
-        content.replaceChildren(div("ga-report",toolbar,banner,div("ga-rowhelp",t("sort")+" "+t("detailHint")),scroll,notes));
+        content.replaceChildren(div("ga-report",toolbar,screeningReport(),banner,div("ga-rowhelp",t("sort")+" "+t("detailHint")),scroll,notes));
         renderRows();
     }
     function renderRows() {
@@ -481,15 +541,23 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
         const leader = top ?? shown[0];
         const header = content.querySelector(".ga-summary");
         const box = content.querySelector(".ga-list");
+        const caution = content.querySelector(".ga-screen-report > small");
+        if (caution) caution.hidden = goal === report.quickGoal;
+        el("gearExport").disabled = !shown.length;
+        content.querySelector(".ga-rowhelp").hidden = !shown.length;
+        box.hidden = !shown.length;
         if (!leader) {
-            header.replaceChildren(div("ga-empty",t(all.length?"emptyList":"noBudget")));
+            const emptyKey = report.rows.length ? (all.length?"emptyList":"noBudget") :
+                report.skipped.length ? "noFullResults" : "unusedCoffee";
+            header.replaceChildren(div("ga-winner",t(emptyKey)));
             box.replaceChildren();
             reportFooter();
             return;
         }
         const before = report.base.stats[goal];
-        const fallback = leader.gain == null ? t("missing") : report.rounds < 5 ? t("previewHint") : t("keep");
-        const summary = div("ga-winner",sub(top ? t("recommend")+" · "+slotLabel(top.candidate) : t("base")),
+        const partial = report.skipped.length && goal !== report.quickGoal;
+        const fallback = leader.gain == null ? t("missing") : report.rounds < 5 ? t("previewHint") : t(partial?"partialKeep":"keep");
+        const summary = div("ga-winner",sub(top ? t(partial?"partialBest":"recommend")+" · "+slotLabel(top.candidate) : t("base")),
             node("strong","",top ? (top.candidate.parts ? titleFor(top.candidate) : top.candidate.setup ? titleFor(top.candidate) : description(top.candidate)) : fallback));
         const unit = goal==="success"?"%":"";
         header.replaceChildren(summary, div("",sub(t("base")+" · "+metric(goal)),node("b","",fmt(before,digits(goal))+unit)));
@@ -539,12 +607,14 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
         const test = selectedRows().map(r=>r.candidate);
         const auto = button("gearAuto",t("auto"),()=>{
             const best = shortlist(ranked().filter(r=>matches(r.candidate,results.search)),currentBudget());
-            if (!best.length) return message(t(report.rounds < 5 ? "previewHint" : "keep"));
+            if (!best.length) return message(t(report.skipped.length && results.goal !== report.quickGoal ?
+                "partialGoal" : report.rounds < 5 ? "previewHint" : "keep"));
             message();
             results.selected = new Set(best.map(c=>c.key));
             results.drawer=null;
             renderRows();
         },"ga-button",t("autoHint"));
+        auto.disabled = !report.rows.length;
         const merge = button("gearCombine",t("combine"),()=>{
             const set = combine(test);
             if (!set) return message(t("conflict"),true);
@@ -554,12 +624,12 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
                 results.drawer=set.key;
                 results.search="";
                 showReport();
-            } else launch([set],report.hours,report.rounds,true);
+            } else launch([set],report.hours,report.rounds,{combineSet:true});
         },primary);
         merge.disabled = test.length < 2;
         const retest = button("gearRetest",t("retest"),()=>{
             if (playerId!==report.id) { playerId=report.id; filters.total=""; rebuild(); }
-            launch(test,Math.max(report.hours,24),Math.max(report.rounds,5),false,true);
+            launch(test,Math.max(report.hours,24),Math.max(report.rounds,5),{retest:true});
         },"ga-button",t("retestHint"));
         retest.disabled = !test.length;
         const reset = button("gearReset",t("clear"),()=>{results.selected.clear();renderRows();});

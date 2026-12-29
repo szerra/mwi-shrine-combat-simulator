@@ -30,19 +30,25 @@ export function compare(base, row, key) {
 // interval. Require a meaningful gain both on average and in individual pairs
 // so one lucky run plus several tiny changes cannot earn a recommendation.
 const requiredRounds = new Map([[5,5], [10,9], [20,15]]);
+export const requiredWins = rounds => requiredRounds.get(rounds);
+
+function meaningful(key, before, improvement) {
+    return improvement >= (key === "success" ? 1 : Math.max(0.01, Math.abs(before) * 0.01));
+}
+
+// Screening and final ranking must use exactly the same paired threshold.
+export function meetsGoal(key, before, after) {
+    if (!Number.isFinite(before) || !Number.isFinite(after)) return null;
+    return meaningful(key, before, lowerBetter.has(key) ? before - after : after - before);
+}
+
 function assess(base, row, key, {gain, wins}) {
     if (gain == null || wins == null) return "noData";
-    const needed = requiredRounds.get(row.samples.length);
+    const needed = requiredWins(row.samples.length);
     if (!needed) return "preview";
     if (gain <= 0) return "noGain";
-    const meaningful = (before, improvement) =>
-        improvement >= (key === "success" ? 1 : Math.max(0.01, Math.abs(before) * 0.01));
-    if (!meaningful(base.stats[key], gain)) return "small";
-    const sign = lowerBetter.has(key) ? -1 : 1;
-    const count = row.samples.filter((s,i) => {
-        const before = base.samples[i][key];
-        return meaningful(before, sign * (s[key] - before));
-    }).length;
+    if (!meaningful(key, base.stats[key], gain)) return "small";
+    const count = row.samples.filter((s,i) => meetsGoal(key, base.samples[i][key], s[key])).length;
     return count >= needed ? "stable" : "uncertain";
 }
 

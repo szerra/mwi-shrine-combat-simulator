@@ -103,6 +103,15 @@ if (!isMainThread) {
         assert.ok(rows.find(r => r.candidate?.key === "weapon").stats.dps > base.stats.dps);
     });
 
+    test("gear comparisons default to ten paired rounds for the baseline and candidate", async () => {
+        const settings = options();
+        delete settings.rounds;
+        const rows = [];
+        await runGear({ ...settings, candidates: [{ key: "same" }], onResult: row => rows.push(row) });
+        assert.deepEqual(rows.map(row => row.samples.length), [10, 10]);
+        assert.deepEqual(rows[1].samples, rows[0].samples);
+    });
+
     test("dungeon results keep missing costs and incomplete clear times unknown", async () => {
         const settings = options();
         settings.request.zone = { zoneHrid: "/actions/combat/pirate_cove", difficultyTier: 0 };

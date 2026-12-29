@@ -4,7 +4,7 @@ import { skillTrials } from "./rotation-candidates.js?v=20261228-1";
 import { supplyTrials } from "./supply-candidates.js?v=20261228-2";
 import { crateTrials } from "./crate-candidates.js?v=20261228-2";
 import { GEAR_SLOTS, listGear, withOffhand } from "./gear-candidates.js?v=20261228-2";
-import { runGear } from "./gear-runner.js?v=20261228-4";
+import { DEFAULT_GEAR_ROUNDS, runGear } from "./gear-runner.js?v=20261229-1";
 import { skills, metricsFor, lowerBetter, combine, shortlist, diff, rankRows, payback, toCSV } from "./gear-analysis.js?v=20261228-4";
 
 const el = id => document.getElementById(id);
@@ -116,7 +116,7 @@ export function initGearAdvisor({ i18n, items, combatDetails, economyPanel, capt
     const swap = (p,c) => changePlayer(p,c,items);
     const twoHand = () => !!target().equipment["/equipment_types/two_hand"];
     const options = { slot:"all", level:"same", style:"same", wearable:true, includeEnhance:true };
-    const filters = { hours: 6, rounds: 5, offhand:"", search:"", total:"" };
+    const filters = { hours: 6, rounds: DEFAULT_GEAR_ROUNDS, offhand:"", search:"", total:"" };
     let request, batch, playerId, mode, context, signature, report, view, controller, undo, available = [];
     let chosen = new Set(), results = empty();
     const target = () => request.players.find(p => p.hrid === playerId);

@@ -1,6 +1,8 @@
 import { summarizeArea } from "./simulation-history.js?v=20261228-4";
 import { replaceCrates } from "./crate-candidates.js?v=20261228-2";
 
+export const DEFAULT_GEAR_ROUNDS = 10;
+
 // Preserve missing prices and undefined rates. Averaging only the profitable
 // or completed rounds would give a biased comparison.
 function meanStats(samples) {
@@ -14,7 +16,7 @@ function meanStats(samples) {
 
 export async function runGear({
     request, playerId, candidates, swap, combatDetails, economy,
-    rounds = 5, seedOffset = 0, signal, onProgress = () => {}, onResult = () => {},
+    rounds = DEFAULT_GEAR_ROUNDS, seedOffset = 0, signal, onProgress = () => {}, onResult = () => {},
 }) {
     const index = request.players.findIndex(player => player.hrid === playerId);
     if (index < 0) throw new Error("Missing comparison player");
